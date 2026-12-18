@@ -111,7 +111,7 @@ class FemtoLambdaLegacy {
                                      const TVector3&);
   int He4LabRapidityRegion(double yLab) const;
   void FillHe4RapiditySplit(const FemtoCandidate&, double kstar, int cent9, bool mixed,
-                           const std::string& massSuffix);
+                           const std::string& massSuffix, double lambdaMass);
   void FillHe4RapidityBinning(const FemtoCandidate&, double kstar, int cent9, bool mixed,
                              const std::string& massSuffix);
   void FillHe4PairRapidity(const TLorentzVector&, double kstar, int cent9, bool mixed,
@@ -139,7 +139,7 @@ class FemtoLambdaLegacy {
   bool mHe3ControlEnabled;
   std::vector<int> mPairSpeciesIndices;
   double mMean, mWindow, mOuterFactor, mFieldTesla, mRadiusMeters;
-  bool mMergingIncludePion, mHe4RapiditySplitEnabled, mHe4RapidityBinningEnabled;
+  bool mMergingIncludePion, mHe4RapiditySplitEnabled, mHe4RapidityMassEnabled, mHe4RapidityBinningEnabled;
   bool mPairRapiditySplitEnabled;
   bool mPairEventPlaneSplitEnabled;
   double mMergingTpcHalfLengthCm, mMergingRadiusToleranceCm, mHe4RapidityThreshold;

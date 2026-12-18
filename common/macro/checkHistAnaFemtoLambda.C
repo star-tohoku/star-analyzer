@@ -3,9 +3,12 @@
 #include "TFile.h"
 #include "TH1.h"
 #include "TH2.h"
+#include "TH3.h"
 #include "TLegend.h"
 #include "TLatex.h"
 #include "TNamed.h"
+#include "TParameter.h"
+#include "TObjString.h"
 #include "TMath.h"
 #include "TGraphErrors.h"
 #include "TString.h"
@@ -14,6 +17,7 @@
 #include "cuts/FemtoConfig.h"
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace FemtoLambdaQa {
 TH2* SumMass(TFile& file, const TString& pattern, const char* name, Int_t first, Int_t last) {
@@ -152,6 +156,225 @@ Int_t DrawPairMt(TCanvas& canvas, TFile& file, const TString& shortName,
   }
   return 0;
 }
+
+Int_t CheckHe4RapiditySplit(TFile& file, const TString& channel,
+                           const std::string& species, Double_t& threshold) {
+  if (species != "he4") return 0;
+  const char* regions[] = {"", "_signal", "_leftSB", "_rightSB"};
+  const char* sides[] = {"_YLabBelow", "_YLabAbove"};
+  Int_t present = 0;
+  TH1* reference = dynamic_cast<TH1*>(file.Get("hKstarSE_" + channel));
+  TH2* referenceCent = dynamic_cast<TH2*>(file.Get("hKstarSEVsCent_" + channel));
+  for (Int_t mixed = 0; mixed < 2; ++mixed) {
+    const TString prefix = mixed ? "hKstarME" : "hKstarSE";
+    for (Int_t region = 0; region < 4; ++region)
+      for (Int_t side = 0; side < 2; ++side)
+        for (Int_t dimension = 1; dimension <= 2; ++dimension) {
+          const TString name = prefix + (dimension == 2 ? "VsCent_" : "_")
+              + channel + regions[region] + sides[side];
+          TObject* object = file.Get(name);
+          if (!object) continue;
+          ++present;
+          TH1* histogram = dynamic_cast<TH1*>(object);
+          TH2* histogramCent = dynamic_cast<TH2*>(object);
+          if (!histogram || histogram->GetDimension() != dimension || !reference
+              || !SameAxis(*reference->GetXaxis(), *histogram->GetXaxis())
+              || (dimension == 2 && (!histogramCent || !referenceCent
+                  || !SameAxis(*referenceCent->GetYaxis(), *histogramCent->GetYaxis())))) {
+            std::cerr << "ERROR: incompatible He4 lab-rapidity histogram " << name << std::endl;
+            return -1;
+          }
+        }
+  }
+  TParameter<double>* cut = dynamic_cast<TParameter<double>*>(
+      file.Get("he4RapiditySplitYLabThreshold"));
+  if (present == 0 && !cut) return 0;
+  if (present != 32 || !cut || !TMath::Finite(cut->GetVal())) {
+    std::cerr << "ERROR: incomplete He4 lab-rapidity histogram/threshold contract ("
+              << present << "/32)" << std::endl;
+    return -1;
+  }
+  threshold = cut->GetVal();
+  return 1;
+}
+
+Int_t DrawHe4RapiditySplit(TCanvas& canvas, TFile& file, const TString& channel,
+                          Int_t first, Int_t last, Int_t rebin, Double_t threshold,
+                          const char* outputPdf) {
+  const char* regions[] = {"", "_signal", "_leftSB", "_rightSB"};
+  const char* labels[] = {"full mass", "signal", "left sideband", "right sideband"};
+  const char* sides[] = {"_YLabBelow", "_YLabAbove"};
+  const char* signs[] = {"<", ">"};
+  for (Int_t region = 0; region < 4; ++region) {
+    canvas.Clear(); canvas.Divide(2, 2);
+    TH1* projections[4] = {0, 0, 0, 0};
+    for (Int_t side = 0; side < 2; ++side)
+      for (Int_t mixed = 0; mixed < 2; ++mixed) {
+        const Int_t pad = 2 * side + mixed;
+        const TString prefix = mixed ? "hKstarMEVsCent_" : "hKstarSEVsCent_";
+        TH2* source = dynamic_cast<TH2*>(file.Get(prefix + channel + regions[region] + sides[side]));
+        if (!source) {
+          for (Int_t i = 0; i < 4; ++i) delete projections[i];
+          return 1;
+        }
+        source->GetXaxis()->UnZoom();
+        projections[pad] = source->ProjectionX(
+            TString::Format("qaHe4Y_%d_%d", region, pad),
+            source->GetYaxis()->FindBin(first), source->GetYaxis()->FindBin(last), "e");
+        projections[pad]->SetDirectory(0);
+        projections[pad]->Rebin(rebin);
+        projections[pad]->SetStats(kFALSE);
+        projections[pad]->SetTitle(TString::Format(
+            "%s, ^{4}He Y_{Lab} %s %.3f, %s, cent9 %d-%d;k* (GeV/c);Raw pairs",
+            mixed ? "ME" : "SE", signs[side], threshold, labels[region], first, last));
+        projections[pad]->SetLineColor(mixed ? kRed + 1 : kBlack);
+        canvas.cd(pad + 1); projections[pad]->Draw("E1");
+      }
+    canvas.Print(outputPdf);
+    for (Int_t i = 0; i < 4; ++i) delete projections[i];
+  }
+  return 0;
+}
+
+Int_t CheckEpdQa(TFile& file, TH1* histograms[3]) {
+  if (!file.Get("FemtoEpdEventPlaneDefinition")) return 0;
+  const char* names[] = {"hEpdPsi1VsCent", "hEpdMixingBinVsCent", "hEpdStatus"};
+  const Int_t dimensions[] = {2, 2, 1};
+  const Int_t bins[] = {72, 8, 16};
+  const Double_t low[] = {-TMath::Pi(), -0.5, -0.5};
+  const Double_t high[] = {TMath::Pi(), 7.5, 15.5};
+  for (Int_t i = 0; i < 3; ++i) {
+    histograms[i] = dynamic_cast<TH1*>(file.Get(names[i]));
+    if (!histograms[i] || histograms[i]->GetDimension() != dimensions[i]
+        || histograms[i]->GetXaxis()->GetNbins() != bins[i]
+        || histograms[i]->GetXaxis()->GetXmin() != low[i]
+        || histograms[i]->GetXaxis()->GetXmax() != high[i]
+        || (i < 2 && histograms[i]->GetYaxis()->GetNbins() != 9)) {
+      std::cerr << "ERROR: incompatible EPD QA histogram " << names[i] << std::endl;
+      return -1;
+    }
+  }
+  return 1;
+}
+
+Int_t CheckPairRapidity(TFile& file, const TString& channel, const std::string& species) {
+  if (species != "he4") return 0;
+  const char* regions[] = {"", "_signal", "_leftSB", "_rightSB"};
+  Int_t present = 0;
+  TParameter<int>* bins = dynamic_cast<TParameter<int>*>(file.Get("he4PairRapidityLabNBins"));
+  TParameter<double>* low = dynamic_cast<TParameter<double>*>(file.Get("he4PairRapidityLabMin"));
+  TParameter<double>* high = dynamic_cast<TParameter<double>*>(file.Get("he4PairRapidityLabMax"));
+  TH2* reference = dynamic_cast<TH2*>(file.Get("hKstarSEVsCent_" + channel));
+  for (Int_t mixed = 0; mixed < 2; ++mixed) for (Int_t region = 0; region < 4; ++region) {
+    const TString key = TString("hKstar") + (mixed ? "ME" : "SE")
+        + "VsPairYVsCent_" + channel + regions[region];
+    TObject* object = file.Get(key);
+    if (!object) continue;
+    ++present;
+    TH3D* h = dynamic_cast<TH3D*>(object);
+    if (!h || !reference || !bins || !low || !high || bins->GetVal() <= 0
+        || !TMath::Finite(low->GetVal()) || !TMath::Finite(high->GetVal())
+        || low->GetVal() >= high->GetVal()
+        || !SameAxis(*h->GetXaxis(), *reference->GetXaxis())
+        || !SameAxis(*h->GetZaxis(), *reference->GetYaxis())
+        || h->GetYaxis()->GetNbins() != bins->GetVal()
+        || h->GetYaxis()->GetXmin() != low->GetVal()
+        || h->GetYaxis()->GetXmax() != high->GetVal()) {
+      std::cerr << "ERROR: incompatible pair-rapidity histogram/metadata " << key << std::endl;
+      return -1;
+    }
+  }
+  if (!present && !bins && !low && !high && !file.Get("FemtoHe4PairRapiditySplitDefinition")) return 0;
+  if (present != 8 || !file.Get("FemtoHe4PairRapiditySplitDefinition")) {
+    std::cerr << "ERROR: incomplete pair-rapidity histogram contract " << present << "/8" << std::endl;
+    return -1;
+  }
+  return 1;
+}
+
+// Adjacent rapidity bins are merged by specifying a wider inclusive bin range.
+// The returned raw k* projection belongs to the caller; flow bins are selectable.
+TH1* ProjectPairRapidity(TH3& source, const char* name, Int_t yFirst, Int_t yLast,
+                        Int_t centFirst, Int_t centLast) {
+  if (yFirst < 0 || yFirst > yLast || yLast > source.GetNbinsY() + 1
+      || centFirst < 0 || centLast > 8 || centFirst > centLast) return 0;
+  // Native ROOT 5 projection treats (0,0) as the complete axis and can
+  // inherit a display zoom. Construct the full X axis without changing source.
+  const TAxis& xAxis = *source.GetXaxis();
+  TH1D* h = xAxis.GetXbins()->GetSize()
+      ? new TH1D(name, source.GetTitle(), xAxis.GetNbins(), xAxis.GetXbins()->GetArray())
+      : new TH1D(name, source.GetTitle(), xAxis.GetNbins(), xAxis.GetXmin(), xAxis.GetXmax());
+  h->SetDirectory(0); h->Sumw2();
+  h->GetXaxis()->SetTitle(xAxis.GetTitle()); h->GetYaxis()->SetTitle("Raw pairs");
+  Double_t entries = 0;
+  for (Int_t x = 0; x <= source.GetNbinsX() + 1; ++x) {
+    Double_t content = 0, variance = 0;
+    for (Int_t y = yFirst; y <= yLast; ++y)
+      for (Int_t z = source.GetZaxis()->FindBin(centFirst);
+           z <= source.GetZaxis()->FindBin(centLast); ++z) {
+        const Int_t cell = source.GetBin(x, y, z);
+        const Double_t count = source.GetBinContent(cell);
+        content += count;
+        variance += source.GetSumw2N() ? source.GetSumw2()->At(cell) : TMath::Abs(count);
+      }
+    h->SetBinContent(x, content); h->SetBinError(x, TMath::Sqrt(variance));
+    entries += content;
+  }
+  h->SetEntries(entries);
+  return h;
+}
+
+Int_t DrawPairRapidity(TCanvas& canvas, TFile& file, const TString& channel,
+                      Int_t first, Int_t last, Int_t rebin, const char* outputPdf) {
+  const char* regions[] = {"", "_signal", "_leftSB", "_rightSB"};
+  const char* labels[] = {"full mass", "signal", "left sideband", "right sideband"};
+  for (Int_t region = 0; region < 4; ++region) for (Int_t mixed = 0; mixed < 2; ++mixed) {
+    TH3* source = dynamic_cast<TH3*>(file.Get(TString("hKstar") + (mixed ? "ME" : "SE")
+        + "VsPairYVsCent_" + channel + regions[region]));
+    if (!source) return 1;
+    const Int_t n = source->GetNbinsY();
+    // Keep the PDF canvas dimensions fixed and show at most six readable panels.
+    for (Int_t start = 1; start <= n; start += 6) {
+    canvas.Clear(); canvas.Divide(2, 3);
+    std::vector<TH1*> projections(n, 0);
+    for (Int_t bin = start; bin <= n && bin < start + 6; ++bin) {
+      projections[bin - 1] = ProjectPairRapidity(*source,
+          TString::Format("qaPairY_%d_%d_%d", region, mixed, bin), bin, bin, first, last);
+      if (!projections[bin - 1]) {
+        for (Int_t i = 0; i < n; ++i) delete projections[i];
+        return 1;
+      }
+      TH1* h = projections[bin - 1]; h->Rebin(rebin); h->SetStats(kFALSE);
+      h->SetTitle(TString::Format("%s %s, %.2f #leq Y_{pair,Lab} < %.2f;k* (GeV/c);Raw pairs",
+          mixed ? "ME" : "SE", labels[region], source->GetYaxis()->GetBinLowEdge(bin),
+          source->GetYaxis()->GetBinUpEdge(bin)));
+      h->SetLineColor(mixed ? kRed + 1 : kBlack);
+      canvas.cd(bin - start + 1); h->Draw("E1");
+    }
+    canvas.Print(outputPdf);
+    for (Int_t i = 0; i < n; ++i) delete projections[i];
+    }
+    TH1* under = ProjectPairRapidity(*source, "qaPairY_under", 0, 0, first, last);
+    TH1* over = ProjectPairRapidity(*source, "qaPairY_over", n + 1, n + 1, first, last);
+    std::cout << "[QA pair rapidity] " << (mixed ? "ME " : "SE ") << labels[region]
+              << " cent9=" << first << "-" << last
+              << " stored Y-underflow=" << (under ? under->Integral(0, under->GetNbinsX()+1) : -1)
+              << " Y-overflow=" << (over ? over->Integral(0, over->GetNbinsX()+1) : -1) << std::endl;
+    delete under; delete over;
+  }
+  return 0;
+}
+
+void DrawEpdQa(TCanvas& canvas, TH1* histograms[3], const char* outputPdf) {
+  canvas.Clear(); canvas.Divide(2, 2);
+  for (Int_t i = 0; i < 3; ++i) {
+    canvas.cd(i + 1); histograms[i]->SetStats(kFALSE);
+    histograms[i]->Draw(i < 2 ? "COLZ" : "HIST");
+  }
+  canvas.cd(4);
+  Message("EP1 and EP8 controls use the same valid EPD events.");
+  canvas.Print(outputPdf);
+}
 }
 
 Int_t checkHistAnaFemtoLambda(const char* rootFile, const char* mainconf, const char* outputPdf) {
@@ -194,6 +417,15 @@ Int_t checkHistAnaFemtoLambda(const char* rootFile, const char* mainconf, const 
   if (extensions < 0) { delete massSE; delete massME; return 1; }
   const Int_t pairMt = FemtoLambdaQa::CheckPairMt(file, shortName);
   if (pairMt < 0) { delete massSE; delete massME; return 1; }
+  Double_t yLabThreshold = 0;
+  const Int_t yLabSplit = FemtoLambdaQa::CheckHe4RapiditySplit(
+      file, base.name.c_str(), species, yLabThreshold);
+  if (yLabSplit < 0) { delete massSE; delete massME; return 1; }
+  const Int_t pairRapidity = FemtoLambdaQa::CheckPairRapidity(file, base.name.c_str(), species);
+  if (pairRapidity < 0) { delete massSE; delete massME; return 1; }
+  TH1* epdHistograms[3] = {0, 0, 0};
+  const Int_t epdQa = FemtoLambdaQa::CheckEpdQa(file, epdHistograms);
+  if (epdQa < 0) { delete massSE; delete massME; return 1; }
   const TString outputDirectory = gSystem->DirName(outputPdf);
   if (gSystem->mkdir(outputDirectory.Data(), kTRUE) != 0
       && gSystem->AccessPathName(outputDirectory.Data())) {
@@ -272,6 +504,14 @@ Int_t checkHistAnaFemtoLambda(const char* rootFile, const char* mainconf, const 
   }
   if (result == 0 && pairMt)
     result = FemtoLambdaQa::DrawPairMt(canvas, file, shortName, first, last, outputPdf);
+  if (result == 0 && yLabSplit)
+    result = FemtoLambdaQa::DrawHe4RapiditySplit(canvas, file, base.name.c_str(), first, last,
+                                               settings.cfRebinFactor, yLabThreshold, outputPdf);
+  if (result == 0 && epdQa)
+    FemtoLambdaQa::DrawEpdQa(canvas, epdHistograms, outputPdf);
+  if (result == 0 && pairRapidity)
+    result = FemtoLambdaQa::DrawPairRapidity(canvas, file, base.name.c_str(), first, last,
+                                           settings.cfRebinFactor, outputPdf);
   canvas.Print(TString(outputPdf) + "]");
   delete massSE; delete massME;
   FileStat_t pdfInfo;

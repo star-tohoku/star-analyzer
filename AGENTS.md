@@ -23,6 +23,7 @@ These are in `docs/ai/AGENT_RULES.md` in full. They are repeated here because ea
 after a defect reached the farm.
 
 - **Do not modify, create or delete repository files without explicit prior approval.**
+- **Update both `Todo/` and the dated `analysisnote/YYYYMMDD/summaryYYYYMMDD.md` during each analysis or analysis-operations session.**
 - **A value the analysis needs arrives as an argument, not through the environment.** The
   environment may override for local convenience; it may not supply. A batch job exports nothing.
 - **Never continue with a default when a configuration cannot be read.** A job that cannot find its

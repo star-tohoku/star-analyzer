@@ -1,0 +1,27 @@
+analysis:
+  anaName: auau3p85_anaFemtoLambda_4He_tree_method6
+  baseAnaMacro: anaFemtoLambda_4He_tree
+  baseRunMacro: run_anaFemtoLambda_4He_tree
+  decayChannel: p+pi-
+  filesPerJob: 18
+  maxEvents: -1
+  mode: fxtmult
+  targetParticle: Lambda-he4
+  type: femto
+  logDir: log/auau3p85_anaFemtoLambda_4He_tree_method6
+  errDir: err/auau3p85_anaFemtoLambda_4He_tree_method6
+dataset:
+  collisionSystem: Au+Au
+  dataFormat: picoDst
+  dataQuality: production
+starTag:
+  collision: auau3p85
+  filenameFilter: st_physics
+  filenameNotFilter: adc
+  filetype: daq_reco_picoDst
+  libraryTag: SL24y
+  productionTag: P24iy
+  storage: local
+  stream: st_physics
+  triggerSets: production_3p85GeV_fixedTarget_2021
+  year: year2021

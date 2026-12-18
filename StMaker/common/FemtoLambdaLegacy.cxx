@@ -29,6 +29,11 @@
 #include <set>
 
 namespace {
+const char* const kHe4LowYMassNames[]={
+  "hKstarMassVsCentSE_lambda_he4_YLabBelow",
+  "hKstarMassVsCentME_lambda_he4_YLabBelow"
+};
+
 const char* const kSpecies[] = {"deuteron", "triton", "he3", "he4"};
 const char* const kLegacy[] = {"d", "t", "3He", "4He"};
 const char* const kMassKey[] = {"Deuteron", "Triton", "He3", "He4"};
@@ -167,7 +172,7 @@ FemtoLambdaLegacy::FemtoLambdaLegacy()
       mReplayFieldKilogauss(0),
       mSpeciesIndex(-1), mHe3ControlEnabled(false), mMean(0), mWindow(0),
       mOuterFactor(0), mFieldTesla(0), mRadiusMeters(0),
-      mMergingIncludePion(false), mHe4RapiditySplitEnabled(false), mHe4RapidityBinningEnabled(false),
+      mMergingIncludePion(false), mHe4RapiditySplitEnabled(false), mHe4RapidityMassEnabled(false), mHe4RapidityBinningEnabled(false),
       mPairRapiditySplitEnabled(false),
       mPairEventPlaneSplitEnabled(false),
       mMergingTpcHalfLengthCm(0), mMergingRadiusToleranceCm(0), mHe4RapidityThreshold(0),
@@ -617,6 +622,24 @@ bool FemtoLambdaLegacy::ValidateHistograms(std::ostream& diagnostics) {
     Need(*mRoot,"hLambda_PtVsYLab_signal");
     Need(*mRoot,"hLambdaProton_PtVsYLab_signal");
     Need(*mRoot,"hLambdaPion_PtVsYLab_signal");
+    mHe4RapidityMassEnabled=mRoot->HasHistogram(kHe4LowYMassNames[0]) ||
+                            mRoot->HasHistogram(kHe4LowYMassNames[1]);
+    if(mHe4RapidityMassEnabled) {
+      if(mProducerQaOnly || !mHe4RapiditySplitEnabled)
+        throw std::runtime_error("He4 low-Y mass histograms require pairing with he4RapiditySplit");
+      const char* referenceKeys[]={"hKstarSEVsCent_lambda_he4","hKstarMEVsCent_lambda_he4"};
+      const char* massKeys[]={"hKstarMass_4He_CentBin0","hKstarMass_Mixed_4He_CentBin0"};
+      for(int mode=0;mode<2;++mode) {
+        const TH3* hist=dynamic_cast<TH3*>(mRoot->Get(kHe4LowYMassNames[mode]));
+        const TH2* cent=dynamic_cast<TH2*>(mRoot->Get(referenceKeys[mode]));
+        const TH2* mass=dynamic_cast<TH2*>(mNuclear->Get(massKeys[mode]));
+        if(!hist || !cent || !mass ||
+           !SameAxis(*hist->GetXaxis(),*cent->GetXaxis()) ||
+           !SameAxis(*hist->GetYaxis(),*mass->GetYaxis()) ||
+           !SameAxis(*hist->GetZaxis(),*cent->GetYaxis()))
+          throw std::runtime_error(std::string("Missing/invalid He4 low-Y mass spectrum: ")+kHe4LowYMassNames[mode]);
+      }
+    }
     if(!mProducerQaOnly) {
     if(mHe4RapiditySplitEnabled) {
       const char* massSuffix[]={"","_signal","_leftSB","_rightSB"};
@@ -881,7 +904,7 @@ int FemtoLambdaLegacy::He4LabRapidityRegion(double yLab) const {
 }
 
 void FemtoLambdaLegacy::FillHe4RapiditySplit(const FemtoCandidate& nucleus,double kstar,
-    int cent9,bool mixed,const std::string& massSuffix) {
+    int cent9,bool mixed,const std::string& massSuffix,double lambdaMass) {
   if(!mHe4RapiditySplitEnabled || nucleus.speciesKey!="he4") return;
   const TLorentzVector p4=nucleus.P4();
   if(!std::isfinite(p4.E()) || !std::isfinite(p4.Pz()) || p4.E()<=std::fabs(p4.Pz())) return;
@@ -889,6 +912,8 @@ void FemtoLambdaLegacy::FillHe4RapiditySplit(const FemtoCandidate& nucleus,doubl
   if(!side) return;
   const std::string stem="hKstar"+std::string(mixed?"ME":"SE");
   const std::string channel="_lambda_he4"+massSuffix+(side<0?"_YLabBelow":"_YLabAbove");
+  if(mHe4RapidityMassEnabled && side<0 && massSuffix.empty())
+    mRoot->Fill(kHe4LowYMassNames[mixed?1:0],kstar,lambdaMass,cent9);
   mRoot->Fill((stem+channel).c_str(),kstar);
   mRoot->Fill((stem+"VsCent"+channel).c_str(),kstar,cent9);
 }
@@ -1376,7 +1401,7 @@ bool FemtoLambdaLegacy::FillPairHistograms(const FemtoCandidate& l,const FemtoCa
   mRoot->Fill(("hKstar"+mode+"VsCent_"+channel).c_str(),kstar,cent9);
   FillPairEventPlane(species,kstar,cent9,mixed,"");
   if(species=="he4" && selectedNuclearType==3) {
-    FillHe4RapiditySplit(n,kstar,cent9,mixed,"");
+    FillHe4RapiditySplit(n,kstar,cent9,mixed,"",l.reso.invMass);
     FillHe4RapidityBinning(n,kstar,cent9,mixed,"");
     FillHe4PairRapidity(pair,kstar,cent9,mixed,"");
   }
@@ -1394,7 +1419,7 @@ bool FemtoLambdaLegacy::FillPairHistograms(const FemtoCandidate& l,const FemtoCa
   mRoot->Fill(("hKstar"+mode+"VsCent_"+channel+canonical[region]).c_str(),kstar,cent9);
   FillPairEventPlane(species,kstar,cent9,mixed,canonical[region]);
   if(species=="he4" && selectedNuclearType==3) {
-    FillHe4RapiditySplit(n,kstar,cent9,mixed,canonical[region]);
+    FillHe4RapiditySplit(n,kstar,cent9,mixed,canonical[region],l.reso.invMass);
     FillHe4RapidityBinning(n,kstar,cent9,mixed,canonical[region]);
     FillHe4PairRapidity(pair,kstar,cent9,mixed,canonical[region]);
   }

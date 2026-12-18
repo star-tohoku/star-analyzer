@@ -65,6 +65,11 @@ common/macro/etc/*_C.*
 # system file
 .DS_Store
 
+# job/run: ignore the whole directory so `git status -uall` does not walk ~1e5 SUMS
+# byproducts on GPFS (2026-12-08). Already-tracked files (submit.sh etc.) stay tracked;
+# add a NEW file here with `git add -f job/run/<file>`.
+/job/run/
+
 # job/run: symlinks created by setup_symlinks.sh (do not track)
 job/run/StMaker
 job/run/analysis
@@ -85,6 +90,10 @@ job/run/*.list
 job/run/*_*.condor
 job/run/*_*.csh
 job/run/*_*.list
+
+# SUMS job submission sandbox bundles
+/job/run/*.package/
+/job/run/*.zip
 
 # legacy SUMS patterns (kept for reference)
 job/run/phi_analysis_run_ana*
