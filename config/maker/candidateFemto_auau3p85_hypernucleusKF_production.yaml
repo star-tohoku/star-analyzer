@@ -1,0 +1,123 @@
+# StCandidateFemtoMaker configuration of auau3p85_anaCandidateFemto_hypernucleusKF (keys: StMaker/StCandidateFemtoMaker/
+# CandidateFemtoConfig.h). Species from KfParticleCandidateSource (kf YAML kf_auau3p85_hypernucleus_kf.yaml):
+#   lambda (lambda_kf), he3 / he4 (Finder 3He / 4He input tracks; mass-like value = charge-2 dE/dx pull),
+#   h3l (3004), h4l (3005), he4l (3006), he5l (3007). Selections are made outside the Maker from the candidate trees
+#   (common/macro/hypernucleus_kf/); the windows here are for the QA histograms only.
+# Production (one pass over the PicoDst, no candidate store): trees of the hypernucleus species only. Lambda and the He
+#   tracks are matched afterwards to the Lambda-4He CF reduced trees by (runId, eventId, Pico track index); lambda stays a
+#   species because its pdgMass fixes m(p pi-) for k* in HypernucleusPeak.C. The single channel he5l_he4l is a technical
+#   one (the Maker needs at least one channel) and almost never has a pair, so the pair histograms stay small.
+speciesKeys: lambda, he3, he4, h3l, h4l, he4l, he5l
+species_lambda_source: kfparticle
+species_lambda_particleKey: lambda_kf
+species_lambda_pdgMass: 1.115683
+species_lambda_massAxis: 200, 1.05, 1.25
+species_lambda_signal: 1.107, 1.125
+species_lambda_leftSideband: 1.08, 1.10
+species_lambda_rightSideband: 1.135, 1.16
+species_lambda_daughterMasses: 0.938272, 0.139570
+species_lambda_purityModel: invariantMassGausPol2
+species_lambda_purityByDefinition: false
+species_lambda_purityFitRange: 1.08, 1.16
+species_lambda_purityFitSeed: 1.1157, 0.002
+species_lambda_qaPurityFitSigmaRange: 6
+species_lambda_qaPurityBackgroundOrder: 2
+species_he3_source: kfparticle
+species_he3_particleKey: he3_kf
+species_he3_pdgMass: 2.80839
+species_he3_massAxis: 120, -6, 6
+species_he3_signal: -3, 3
+species_he3_purityModel: invariantMassGausPol2
+species_he3_purityByDefinition: true
+species_he3_purityFitRange: -6, 5.99
+species_he3_purityFitSeed: 0, 1
+species_he4_source: kfparticle
+species_he4_particleKey: he4_kf
+species_he4_pdgMass: 3.72742
+species_he4_massAxis: 120, -6, 6
+species_he4_signal: -3, 3
+species_he4_purityModel: invariantMassGausPol2
+species_he4_purityByDefinition: true
+species_he4_purityFitRange: -6, 5.99
+species_he4_purityFitSeed: 0, 1
+species_h3l_source: kfparticle
+species_h3l_particleKey: h3l_kf
+species_h3l_pdgMass: 2.99131
+species_h3l_massAxis: 200, 2.94, 3.04
+species_h3l_signal: 2.985, 2.997
+species_h3l_leftSideband: 2.95, 2.975
+species_h3l_rightSideband: 3.007, 3.03
+species_h3l_daughterMasses: 2.80839, 0.139570
+species_h3l_purityModel: invariantMassGausPol2
+species_h3l_purityByDefinition: false
+species_h3l_purityFitRange: 2.94, 3.03
+species_h3l_purityFitSeed: 2.99131, 0.0015
+species_h3l_qaPurityFitSigmaRange: 6
+species_h3l_qaPurityBackgroundOrder: 2
+species_h4l_source: kfparticle
+species_h4l_particleKey: h4l_kf
+species_h4l_pdgMass: 3.9225
+species_h4l_massAxis: 200, 3.86, 3.96
+species_h4l_signal: 3.916, 3.929
+species_h4l_leftSideband: 3.87, 3.906
+species_h4l_rightSideband: 3.939, 3.955
+species_h4l_daughterMasses: 3.72742, 0.139570
+species_h4l_purityModel: invariantMassGausPol2
+species_h4l_purityByDefinition: false
+species_h4l_purityFitRange: 3.86, 3.955
+species_h4l_purityFitSeed: 3.9225, 0.0015
+species_h4l_qaPurityFitSigmaRange: 6
+species_h4l_qaPurityBackgroundOrder: 2
+species_he4l_source: kfparticle
+species_he4l_particleKey: he4l_kf
+species_he4l_pdgMass: 3.9224
+species_he4l_massAxis: 200, 3.88, 3.98
+species_he4l_signal: 3.916, 3.929
+species_he4l_leftSideband: 3.89, 3.906
+species_he4l_rightSideband: 3.939, 3.97
+species_he4l_daughterMasses: 2.80839, 0.938272, 0.139570
+species_he4l_purityModel: invariantMassGausPol2
+species_he4l_purityByDefinition: false
+species_he4l_purityFitRange: 3.88, 3.97
+species_he4l_purityFitSeed: 3.9224, 0.0015
+species_he4l_qaPurityFitSigmaRange: 6
+species_he4l_qaPurityBackgroundOrder: 2
+species_he5l_source: kfparticle
+species_he5l_particleKey: he5l_kf
+species_he5l_pdgMass: 4.8399
+species_he5l_massAxis: 200, 4.8, 4.9
+species_he5l_signal: 4.834, 4.846
+species_he5l_leftSideband: 4.808, 4.826
+species_he5l_rightSideband: 4.856, 4.89
+species_he5l_daughterMasses: 3.72742, 0.938272, 0.139570
+species_he5l_purityModel: invariantMassGausPol2
+species_he5l_purityByDefinition: false
+species_he5l_purityFitRange: 4.8, 4.89
+species_he5l_purityFitSeed: 4.8399, 0.0015
+species_he5l_qaPurityFitSigmaRange: 6
+species_he5l_qaPurityBackgroundOrder: 2
+nChannels: 1
+channel_0_name: he5l_he4l
+channel_0_partA: he5l
+channel_0_partB: he4l
+kstarAxis: 200, 0, 2
+cfNormMin: 0.5
+cfNormMax: 1.0
+# 3.85 GeV FXT: mid-rapidity at y_lab = -1.045 (QA axes only).
+yMidLab: -1.045
+closePairRadiusMin: 0.6
+closePairRadiusMax: 2.0
+closePairRadiusStep: 0.2
+closePairTpcHalfLength: 2.1
+trackQaMinPt: 0.1
+trackQaMinNHitsFit: 15
+trackQaMaxDca: 3
+qaCfKstarBinWidth: 0.02
+qaClosePairMaxDeltaEta: 0.02
+purityFitMinEntries: 50
+slidingWindowHalfWidth: 2
+purityCorrectionMaxMergedBins: 5
+# One pass: candidate trees of the hypernucleus species for the macros of common/macro/hypernucleus_kf.
+writeCandidateStore: false
+writeCandidateTrees: true
+candidateTreeSpecies: h3l, h4l, he4l, he5l

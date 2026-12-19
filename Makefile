@@ -335,8 +335,9 @@ $(LIB_DIR)/common_StNuclearIdHelper.o: $(COMMON_DIR)/NuclearIdDeDxVsMom.h
 $(LIB_DIR)/kfhelper_%.o: $(KF_HELPER_DIR)/%.cxx $(KF_HELPER_HEADERS) $(KFP_HEADERS) include/cuts/KfParticleCutConfig.h Makefile | $(LIB_DIR)
 	$(CXX) $(CXXFLAGS_KF_HELPER) -MMD -MP -c $< -o $@
 
-$(LIB_DIR)/libStKfParticleCommon.so: $(KF_HELPER_OBJS) $(LIB_DIR)/libKFParticle.so $(LIB_DIR)/libStarAnaConfig.so
-	$(CXX) $(LDFLAGS_MAKER) -Wl,--no-undefined -o $@ $(KF_HELPER_OBJS) -L$(LIB_DIR) -lKFParticle -lStarAnaConfig -Wl,-rpath,$(abspath $(LIB_DIR)) $(STAR_LDFLAGS) -lStEvent -lStarRoot -lStBichsel $(ROOTLIBS)
+# libStCommon / libStRefMultCorr: CentralityHelper of RefMultCorrEventSelection.
+$(LIB_DIR)/libStKfParticleCommon.so: $(KF_HELPER_OBJS) $(LIB_DIR)/libKFParticle.so $(LIB_DIR)/libStarAnaConfig.so $(LIB_DIR)/$(LIB_COMMON_NAME)
+	$(CXX) $(LDFLAGS_MAKER) -Wl,--no-undefined -o $@ $(KF_HELPER_OBJS) -L$(LIB_DIR) -lKFParticle -lStCommon -lStRefMultCorr -lStarAnaConfig -Wl,-rpath,$(abspath $(LIB_DIR)) $(STAR_LDFLAGS) -lStEvent -lStarRoot -lStBichsel $(ROOTLIBS)
 
 # Per-maker compile + link (directory name == class name == lib basename)
 define MAKER_RULE

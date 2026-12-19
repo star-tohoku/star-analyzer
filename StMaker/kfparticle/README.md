@@ -208,6 +208,33 @@ namespace, reference source and active upstream Λ topology restriction. Full
 build, real-event and reference-comparison evidence is recorded separately;
 this source correspondence alone is not a physics-validation claim.
 
+## Opt-in hypernuclei (2026-12-19)
+
+Enabled by `reconstructHypernuclei: true` in the kf YAML (default false; every existing YAML is unchanged, verified
+bit-identical on the Λ–⁴He tree write, tight and moderate). Requires `selectionProfile: kf_reference`.
+
+| kf YAML key | Default | Meaning |
+|---|---|---|
+| `reconstructHypernuclei` | false | give ³He/⁴He hypotheses to the Finder and keep the listed hypernuclei |
+| `hypernucleusPdgs` | empty | subset of 3004 (³ΛH → ³He π⁻), 3005 (⁴ΛH → ⁴He π⁻), 3006 (⁴ΛHe → ³He p π⁻), 3007 (⁵ΛHe → ⁴He p π⁻); 3006 needs 3004, 3007 needs 3005 (the Finder builds the 3-body decay from the 2-body one) |
+| `nSigmaHe3`, `nSigmaHe4` | 3 | \|dE/dx pull\| of the He hypothesis: `StdEdxPull::Eval` with charge 2 and rigidity 2\|p\|/m |
+| `finderLdLManybody`, `finderChi2TopoManybody`, `finderChi2Manybody` | 5, 5, 6 | the Finder's many-body cuts (`SetLdLCutCharmManybodyDecays` etc.), used for 3006/3007 |
+| `provideLambdaCandidates` | false | also expose the Λ of the same Finder pass (`lambda_kf`) with daughter track indices |
+| `refMultCorrEventPolicy` | empty | event selection of `RefMultCorrEventSelection` when `officialEventSelection` is false |
+
+He tracks: PDG ±1000020030 / ±1000020040; the Pico track (rigidity, charge 1) is scaled to charge 2 (momentum and its
+covariance ×2) before the Finder. The Finder requires both daughters of the 2-body decay to be secondary; a 3-body
+candidate is kept only if it points to the PV (`chi2Topo/NDF` below the many-body cut, then below 3 in
+`SelectParticleCandidates`).
+
+Daughters in the Finder output: a 2-body hypernucleus lists {nucleus, pion}; a 3-body one lists its three tracks
+{pion, nucleus, proton} directly (not {proton, 2-body mother}). The interface resolves the daughters by PDG and charge
+and refits the nucleus–pion pair locally for `nucleusPionMass`, `nucleusPionChi2Ndf` and `protonV0Distance`.
+`HypernucleusCandidates()` returns every valid candidate (`KfHypernucleusCandidate`: mother fit, topology, 2-body
+sub-system, daughter momenta at the decay vertex, chi2prim, DCA, PID pulls, track ids and Pico indices);
+`NuclearTracks()` the He hypotheses. No cut is applied after the Finder; the selection is made outside the Maker
+(`common/macro/hypernucleus_kf/`).
+
 ## ROOT 5 CINT const-initializer regression
 
 The first real-event run exposed a ROOT 5/CINT issue: an interpreted runner

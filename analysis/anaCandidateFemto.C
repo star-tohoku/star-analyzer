@@ -1,6 +1,7 @@
 // Compiled StChain entry for StCandidateFemtoMaker.
 // PicoDst input (a .picoDst.root file or a list of them): StPicoDstMaker -> StCandidateFemtoMaker. The
-// reconstruction parts are created here and handed to the Maker (it owns them): the event selection and every
+// reconstruction parts are created here and handed to the Maker (it owns them): the event selection (official or
+// StRefMultCorr, from the kf YAML) and every
 // CandidateSource the species of the candidateFemto YAML need. The Maker itself does not depend on KFParticle.
 // With writeCandidateStore: true this is the reconstruction stage (the output is a candidate store).
 // Candidate-store input (a store .root file or a list of them, every other .root entry): the pair stage, no
@@ -14,10 +15,13 @@
 #include "StMaker/StCandidateFemtoMaker/StCandidateFemtoMaker.h"
 #include "StMaker/kfparticle/KfParticleCandidateSource.h"
 #include "StMaker/kfparticle/OfficialEventSelection.h"
+#include "StMaker/kfparticle/RefMultCorrEventSelection.h"
 #include "StMaker/common/TrackPidCandidateSource.h"
 #include "ConfigManager.h"
+#include "FlatYamlConfig.h"
 #include "cuts/KfParticleCutConfig.h"
 #include <fstream>
+#include <map>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -134,9 +138,23 @@ Int_t anaCandidateFemto(const Char_t* inputFile, const Char_t* outputFile, const
   pico->SetStatus("BTofPidTraits", 1);
   StCandidateFemtoMaker* femto = new StCandidateFemtoMaker("candidateFemto", pico, outputFile);
   femto->SetMainConfigPath(config.Data());
-  femto->SetEventSelector(createOfficialEventSelection());
+  // Event selection part: the official Run21 3 GeV selection (kf YAML officialEventSelection: true) or the
+  // StFemtoMaker / StRefMultCorr selection (officialEventSelection: false, refMultCorrEventPolicy).
+  femto->SetEventSelector(ConfigManager::GetInstance().GetKfParticleCuts().officialEventSelection
+                              ? createOfficialEventSelection()
+                              : createRefMultCorrEventSelection());
   femto->AddCandidateSource(createKfParticleCandidateSource());
-  femto->AddCandidateSource(createTrackPidCandidateSource());
+  // The identified-track part only when the mainconf configures it (key trackPid).
+  {
+    std::map<std::string, std::string> mainValues;
+    if (!YamlParser::ParseFile(config.Data(), mainValues)) {
+      std::cerr << "ERROR: cannot parse mainconf " << config << std::endl;
+      delete chain;
+      return 1;
+    }
+    if (mainValues.count("trackPid")) femto->AddCandidateSource(createTrackPidCandidateSource());
+    else std::cout << "[anaCandidateFemto] mainconf has no trackPid: no TrackPidCandidateSource" << std::endl;
+  }
   const Int_t init = chain->Init();
   if (init != kStOK) {
     std::cerr << "ERROR: chain Init failed: " << init << std::endl;
@@ -157,7 +175,8 @@ Int_t anaCandidateFemto(const Char_t* inputFile, const Char_t* outputFile, const
     std::cerr << "ERROR: no input events" << std::endl;
     status = 2;
   }
-  // BTofPidTraits is always required: TrackPidCandidateSource needs TOF whatever the kf useTof setting.
+  // BTofPidTraits is always required: TrackPidCandidateSource (when configured) needs TOF whatever the kf useTof
+  // setting.
   const Int_t nRequired = 4;
   Long64_t completed = 0;
   for (Long64_t i = 0; !status && i < requested; ++i) {

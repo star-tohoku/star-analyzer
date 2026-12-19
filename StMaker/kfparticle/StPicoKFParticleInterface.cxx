@@ -26,6 +26,34 @@ namespace {
 const int kPdg[3] = {211, 321, 2212};
 // PDG hypotheses used by the reference StPicoTrack::dEdxPull calls, not cuts.
 const Float_t kMass[3] = {0.139570f, 0.493677f, 0.938272f};
+// 3He, 4He hypotheses (hypernuclei only): PDG and mass [GeV/c^2] for the charge-2 dE/dx pull.
+const int kHePdg[2] = {1000020030, 1000020040};
+const Double_t kHeMass[2] = {2.80839, 3.72742};
+const Float_t kProtonMass = 0.938272f;
+const Float_t kPionMass = 0.139570f;
+
+bool IsHeliumPdg(int pdg) { return std::abs(pdg) == kHePdg[0] || std::abs(pdg) == kHePdg[1]; }
+
+// A Pico track is fitted with |q| = 1: a charge-2 hypothesis has twice its momentum. Scale the momentum by 2 and
+// the covariance by 2 per momentum index (lower-triangular x, y, z, px, py, pz), as the STAR KFParticle interface does.
+void ScaleToChargeTwo(kfp::KFPTrack& track) {
+  track.SetPx(2.f * track.GetPx());
+  track.SetPy(2.f * track.GetPy());
+  track.SetPz(2.f * track.GetPz());
+  track.SetCharge(2 * track.Charge());
+  float c[21];
+  for (int i = 0, k = 0; i < 6; ++i)
+    for (int j = 0; j <= i; ++j, ++k)
+      c[k] = track.GetCovariance(k) * (i >= 3 ? 2.f : 1.f) * (j >= 3 ? 2.f : 1.f);
+  track.SetCovarianceMatrix(c);
+}
+
+// Momentum of a copy of the daughter transported to the given point.
+TVector3 MomentumAt(const kfp::KFParticle& daughter, const float xyz[3]) {
+  kfp::KFParticle copy = daughter;
+  copy.TransportToPoint(xyz);
+  return TVector3(copy.GetPx(), copy.GetPy(), copy.GetPz());
+}
 
 bool FiniteVector(const TVector3& v) {
   return std::isfinite(v.X()) && std::isfinite(v.Y()) && std::isfinite(v.Z());
@@ -49,10 +77,12 @@ double Polynomial(const std::vector<double>& coefficients, int row, double p) {
 struct TrackPid {
   TrackPid() : index(-1), hasTof(false), m2(0.), dcaToPv(0.) {
     for (int i = 0; i < 3; ++i) tpc[i] = tof[i] = 0.;
+    he[0] = he[1] = 0.;
   }
   int index;
   bool hasTof;
   double m2, dcaToPv, tpc[3], tof[3];
+  double he[2];  // charge-2 dE/dx pulls of 3He, 4He (hypernuclei only)
 };
 }
 
@@ -64,7 +94,8 @@ KfParticleEventStats::KfParticleEventStats()
       validXiCandidates(0), invalidXiCandidates(0), xiDaughterRecovered(0),
       k0Particles(0), validK0Candidates(0), invalidK0Candidates(0),
       invalidCandidates(0), invalidCovariance(0), invalidPid(0),
-      invalidTrackIds(0), tofTracks(0) {}
+      invalidTrackIds(0), tofTracks(0), he3Hypotheses(0), he4Hypotheses(0),
+      hypernucleusParticles(0), validHypernucleusCandidates(0) {}
 
 class StPicoKFParticleInterface::Impl {
 public:
@@ -98,6 +129,15 @@ public:
     if (cuts.reconstructXi) finder->AddDecayToReconstructionList(3312);
     if (cuts.reconstructAntiXi) finder->AddDecayToReconstructionList(-3312);
     if (cuts.reconstructK0short) finder->AddDecayToReconstructionList(310);
+    // Hypernuclei: only when requested, so a configuration without them keeps the Finder exactly as before.
+    if (cuts.reconstructHypernuclei) {
+      for (size_t i = 0; i < cuts.hypernucleusPdgs.size(); ++i)
+        finder->AddDecayToReconstructionList(cuts.hypernucleusPdgs[i]);
+      // The Finder's track + V0 cut class of the 3-body hypernuclei (shared with charm / H0 / Sigma+).
+      finder->SetLdLCutCharmManybodyDecays(cuts.finderLdLManybody);
+      finder->SetChi2TopoCutCharmManybodyDecays(cuts.finderChi2TopoManybody);
+      finder->SetChi2CutCharmManybodyDecays(cuts.finderChi2Manybody);
+    }
   }
 
   void Clear() {
@@ -105,6 +145,8 @@ public:
     candidates.clear();
     xiCandidates.clear();
     k0Candidates.clear();
+    hypernuclei.clear();
+    nuclearTracks.clear();
     error.clear();
     trackPid.clear();
     topo.Clear();
@@ -116,6 +158,8 @@ public:
     candidates.clear();
     xiCandidates.clear();
     k0Candidates.clear();
+    hypernuclei.clear();
+    nuclearTracks.clear();
     error = reason;
     return false;
   }
@@ -244,6 +288,20 @@ public:
       if (species == 1 && requireKaonTof && !tofAccepted[1]) continue;
       if (result.hasTof && !tofAccepted[species]) continue;
       hypotheses.push_back(kPdg[species] * (track.charge() > 0 ? 1 : -1));
+    }
+    // Hypernuclei: positive 3He / 4He hypotheses from the charge-2 dE/dx pull (true momentum = 2 x Pico rigidity).
+    // Only positive nuclei: the configured hypernucleus decays have no antinucleus daughters.
+    if (cuts.reconstructHypernuclei && track.charge() > 0) {
+      const Float_t measured = 1.e-6 * track.dEdx();
+      const Float_t resolution = track.dEdxError();
+      const double heCut[2] = {cuts.nSigmaHe3, cuts.nSigmaHe4};
+      for (int species = 0; species < 2; ++species) {
+        const double betaGamma = 2. * track.gMom().Mag() / kHeMass[species];
+        result.he[species] = StdEdxPull::Eval(measured, resolution, betaGamma, 1, 2, kHeMass[species]);
+        if (std::isfinite(result.he[species]) && result.he[species] != -999. &&
+            std::fabs(result.he[species]) < heCut[species])
+          hypotheses.push_back(kHePdg[species]);
+      }
     }
     // Preserve the reference Interface's unknown-PID input hypothesis. It is
     // not counted as accepted p/pi PID and does not silently become a proton.
@@ -652,6 +710,122 @@ public:
     return true;
   }
 
+  // Hypernucleus of a requested PDG. 2-body (3004, 3005): the Finder particle is the (nucleus pi-) V0 itself.
+  // 3-body (3006, 3007): its two DaughterIds are a proton track particle and the (nucleus pi-) V0; the V0 is found by
+  // topology (two daughters), not by its PDG, because SelectParticleCandidates may have reset that PDG to -1.
+  bool HypernucleusCandidate(const kfp::KFParticle& raw,
+                             const std::vector<kfp::KFParticle>& particles,
+                             const kfp::KFVertex& pv, const TVector3& picoPv,
+                             KfHypernucleusCandidate& out) {
+    out = KfHypernucleusCandidate();
+    const int pdg = raw.GetPDG();
+    const bool threeBody = pdg == 3006 || pdg == 3007;
+    // The vendored finder stores the final-state tracks directly as daughters:
+    // two-body mothers list {nucleus, pion}, three-body mothers {pion, nucleus, proton}.
+    const int expectedDaughters = threeBody ? 3 : 2;
+    if (static_cast<int>(raw.NDaughters()) != expectedDaughters || !FiniteParticle(raw) || raw.GetNDF() <= 0 ||
+        raw.GetChi2() < 0.f)
+      return false;
+    const int nucleusPdg = (pdg == 3004 || pdg == 3006) ? kHePdg[0] : kHePdg[1];
+    const int nucleusSpecies = nucleusPdg == kHePdg[0] ? 0 : 1;
+    const kfp::KFParticle* nucleus = 0;
+    const kfp::KFParticle* pion = 0;
+    const kfp::KFParticle* proton = 0;
+    for (int d = 0; d < expectedDaughters; ++d) {
+      const int index = raw.DaughterIds()[d];
+      if (index < 0 || static_cast<size_t>(index) >= particles.size()) return false;
+      const kfp::KFParticle& part = particles[index];
+      if (part.NDaughters() != 1 || part.DaughterIds().empty()) return false;
+      if (!nucleus && part.GetPDG() == nucleusPdg && part.GetQ() == 2) nucleus = &part;
+      else if (!pion && part.GetPDG() == -211 && part.GetQ() == -1) pion = &part;
+      else if (threeBody && !proton && part.GetPDG() == 2212 && part.GetQ() == 1) proton = &part;
+      else return false;
+    }
+    if (!nucleus || !pion || (threeBody && !proton)) return false;
+    // Nucleus-pion subsystem: the mother itself for two-body decays, a local refit for three-body decays.
+    kfp::KFParticle nucleusPionPair;
+    if (threeBody) {
+      const kfp::KFParticle* pairDaughters[2] = {nucleus, pion};
+      nucleusPionPair.Construct(pairDaughters, 2, 0);
+      if (!FiniteParticle(nucleusPionPair)) return false;
+    } else {
+      nucleusPionPair = raw;
+    }
+    const kfp::KFParticle* v0 = &nucleusPionPair;
+    out.pdg = pdg;
+    out.nDaughters = threeBody ? 3 : 2;
+    out.nucleusId = nucleus->DaughterIds()[0];
+    out.pionId = pion->DaughterIds()[0];
+    if (proton) out.protonId = proton->DaughterIds()[0];
+    const std::map<int, TrackPid>::const_iterator nucleusInput = trackPid.find(out.nucleusId);
+    const std::map<int, TrackPid>::const_iterator pionInput = trackPid.find(out.pionId);
+    if (nucleusInput == trackPid.end() || pionInput == trackPid.end() || out.nucleusId == out.pionId) return false;
+    out.nucleusIndex = nucleusInput->second.index;
+    out.pionIndex = pionInput->second.index;
+    out.nucleusPidPull = nucleusInput->second.he[nucleusSpecies];
+    out.pionPidPull = pionInput->second.tpc[0];
+    if (proton) {
+      const std::map<int, TrackPid>::const_iterator protonInput = trackPid.find(out.protonId);
+      if (protonInput == trackPid.end() || out.protonId == out.nucleusId || out.protonId == out.pionId) return false;
+      out.protonIndex = protonInput->second.index;
+      out.protonPidPull = protonInput->second.tpc[2];
+    }
+    out.x = raw.GetX(); out.y = raw.GetY(); out.z = raw.GetZ();
+    out.px = raw.GetPx(); out.py = raw.GetPy(); out.pz = raw.GetPz();
+    out.chi2Ndf = raw.GetChi2() / raw.GetNDF();
+    if (raw.GetMass(out.mass, out.massError) != 0 || out.massError <= 0.f) return false;
+    out.distanceToPv = raw.GetDistanceFromVertex(pv);
+    raw.GetDistanceToVertexLine(pv, out.vertexLineLength, out.vertexLineLengthError);
+    if (out.vertexLineLengthError <= 0.f) return false;
+    out.vertexLineLengthSignificance = out.vertexLineLength / out.vertexLineLengthError;
+    kfp::KFParticle topological = raw;
+    topological.SetProductionVertex(pv);
+    if (!FiniteParticle(topological) || topological.GetNDF() <= 0 || topological.GetChi2() < 0.f) return false;
+    out.topoChi2Ndf = topological.GetChi2() / topological.GetNDF();
+    if (topological.GetDecayLength(out.decayLength, out.decayLengthError) != 0 || out.decayLengthError <= 0.f)
+      return false;
+    out.decayLengthSignificance = out.decayLength / out.decayLengthError;
+    const TVector3 flight(out.x - picoPv.X(), out.y - picoPv.Y(), out.z - picoPv.Z());
+    const TVector3 momentum(out.px, out.py, out.pz);
+    const double denominator = flight.Mag() * momentum.Mag();
+    if (!std::isfinite(denominator) || denominator <= 0.) return false;
+    out.cosPointing = std::max(-1., std::min(1., flight.Dot(momentum) / denominator));
+    float unusedError = 0.f;
+    if (v0->GetMass(out.nucleusPionMass, unusedError) != 0) return false;
+    if (v0->GetNDF() > 0) out.nucleusPionChi2Ndf = v0->GetChi2() / v0->GetNDF();
+    out.nucleusPionDistance = nucleus->GetDistanceFromParticle(*pion);
+    const float vertex[3] = {out.x, out.y, out.z};
+    const TVector3 pNucleus = MomentumAt(*nucleus, vertex);
+    const TVector3 pPion = MomentumAt(*pion, vertex);
+    out.nucleusPx = pNucleus.X(); out.nucleusPy = pNucleus.Y(); out.nucleusPz = pNucleus.Z();
+    out.pionPx = pPion.X(); out.pionPy = pPion.Y(); out.pionPz = pPion.Z();
+    out.nucleusChi2Prim = nucleus->GetDeviationFromVertex(pv);
+    out.pionChi2Prim = pion->GetDeviationFromVertex(pv);
+    out.nucleusDistanceToPv = nucleus->GetDistanceFromVertex(pv);
+    out.pionDistanceToPv = pion->GetDistanceFromVertex(pv);
+    if (proton) {
+      out.protonV0Distance = proton->GetDistanceFromParticle(*v0);
+      const TVector3 pProton = MomentumAt(*proton, vertex);
+      out.protonPx = pProton.X(); out.protonPy = pProton.Y(); out.protonPz = pProton.Z();
+      out.protonChi2Prim = proton->GetDeviationFromVertex(pv);
+      out.protonDistanceToPv = proton->GetDistanceFromVertex(pv);
+      const double e = std::sqrt(pProton.Mag2() + kProtonMass * kProtonMass) +
+                       std::sqrt(pPion.Mag2() + kPionMass * kPionMass);
+      const double m2 = e * e - (pProton + pPion).Mag2();
+      out.protonPionMass = m2 > 0. ? std::sqrt(m2) : 0.f;
+    }
+    const float values[] = {out.mass, out.massError, out.chi2Ndf, out.topoChi2Ndf, out.distanceToPv,
+      out.vertexLineLength, out.vertexLineLengthError, out.decayLength, out.decayLengthError, out.cosPointing,
+      out.nucleusPionMass, out.nucleusPionDistance, out.protonV0Distance, out.protonPionMass,
+      out.nucleusPx, out.nucleusPy, out.nucleusPz, out.protonPx, out.protonPy, out.protonPz,
+      out.pionPx, out.pionPy, out.pionPz, out.nucleusChi2Prim, out.protonChi2Prim, out.pionChi2Prim,
+      out.nucleusDistanceToPv, out.protonDistanceToPv, out.pionDistanceToPv,
+      out.nucleusPidPull, out.protonPidPull, out.pionPidPull};
+    for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); ++i)
+      if (!std::isfinite(values[i])) return false;
+    return true;
+  }
+
   bool ProcessEvent(StPicoDst* dst) {
     Clear();
     if (!configurationError.empty()) return Fail(configurationError);
@@ -727,7 +901,9 @@ public:
       if (hypotheses[0] != -1) ++stats.pidTracks;
       for (size_t h = 0; h < hypotheses.size(); ++h) {
         const int pdg = hypotheses[h];
-        kfp::KFParticle particle(input, pdg);
+        kfp::KFPTrack hypothesisTrack = input;
+        if (IsHeliumPdg(pdg)) ScaleToChargeTwo(hypothesisTrack);
+        kfp::KFParticle particle(hypothesisTrack, pdg);
         const float chiPrimary = particle.GetDeviationFromVertex(pv);
         if (!FiniteParticle(particle) || !std::isfinite(chiPrimary) || chiPrimary < 0.f) {
           ++stats.invalidPid;
@@ -748,6 +924,19 @@ public:
         if (std::abs(pdg) == 2212) ++stats.protonHypotheses;
         if (std::abs(pdg) == 211) ++stats.pionHypotheses;
         if (pdg == -1) ++stats.unknownHypotheses;
+        if (IsHeliumPdg(pdg)) {
+          ++(std::abs(pdg) == kHePdg[0] ? stats.he3Hypotheses : stats.he4Hypotheses);
+          KfNuclearTrack nuclear;
+          nuclear.pdg = pdg;
+          nuclear.id = track->id();
+          nuclear.index = index;
+          const TVector3 p = 2. * track->gMom();
+          nuclear.px = p.X(); nuclear.py = p.Y(); nuclear.pz = p.Z();
+          nuclear.pidPull = pid.he[std::abs(pdg) == kHePdg[0] ? 0 : 1];
+          nuclear.chi2Prim = chiPrimary;
+          nuclear.dcaToPv = track->gDCA(position.X(), position.Y(), position.Z());
+          nuclearTracks.push_back(nuclear);
+        }
       }
     }
     // Same STAR Interface sequence, with the external Pico PV. No PV refit,
@@ -793,8 +982,14 @@ public:
           continue;
         }
         k0Candidates.push_back(candidate);
+      } else if (cuts.HasHypernucleus(pdg)) {
+        ++stats.hypernucleusParticles;
+        KfHypernucleusCandidate candidate;
+        if (!HypernucleusCandidate(particles[i], particles, pv, position, candidate)) continue;
+        hypernuclei.push_back(candidate);
       }
     }
+    stats.validHypernucleusCandidates = hypernuclei.size();
     stats.validCandidates = candidates.size();
     stats.validXiCandidates = xiCandidates.size();
     stats.validK0Candidates = k0Candidates.size();
@@ -808,6 +1003,8 @@ public:
   std::vector<KfLambdaCandidate> candidates;
   std::vector<KfXiCandidate> xiCandidates;
   std::vector<KfLambdaCandidate> k0Candidates;
+  std::vector<KfHypernucleusCandidate> hypernuclei;
+  std::vector<KfNuclearTrack> nuclearTracks;
   std::map<int, TrackPid> trackPid;
   std::string error;
   std::string configurationError;
@@ -831,6 +1028,12 @@ const std::vector<KfXiCandidate>& StPicoKFParticleInterface::XiCandidates() cons
 }
 const std::vector<KfLambdaCandidate>& StPicoKFParticleInterface::K0shortCandidates() const {
   return mImpl->k0Candidates;
+}
+const std::vector<KfHypernucleusCandidate>& StPicoKFParticleInterface::HypernucleusCandidates() const {
+  return mImpl->hypernuclei;
+}
+const std::vector<KfNuclearTrack>& StPicoKFParticleInterface::NuclearTracks() const {
+  return mImpl->nuclearTracks;
 }
 const KfParticleEventStats& StPicoKFParticleInterface::Stats() const { return mImpl->stats; }
 const std::string& StPicoKFParticleInterface::LastError() const { return mImpl->error; }

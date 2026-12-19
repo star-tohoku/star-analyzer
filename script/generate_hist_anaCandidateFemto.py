@@ -6,7 +6,7 @@ Usage:
 
 Every QA histogram name the Maker fills (see StMaker/StCandidateFemtoMaker/StCandidateFemtoMaker.cxx)
 is declared here per species / channel / daughter combination. The reconstruction-part QA histograms
-of KfParticleCandidateSource and OfficialEventSelection (hKf*, hXi_*, hK0short_*, ...) are copied from
+of KfParticleCandidateSource and the event selection parts (hKf*, hXi_*, hK0short_*, hHe5L_*, ...) are copied from
 the given kf-source hist YAML (its axes block and histograms, without hN / hVz / hRefMult /
 hKfTrackCovCount). The Xi QA histograms of that YAML mix both charges (other Makers fill them so); they are
 declared here once per charge (XI_QA_PER_CHARGE: hXiMinus_<suffix>, hXiPlus_<suffix>), as
@@ -19,6 +19,13 @@ DAUGHTERS = {
     "xi_minus_kf": ["proton", "pion", "bachelor"],
     "xi_plus_kf": ["proton", "pion", "bachelor"],
     "k0s_kf": ["pionPlus", "pionMinus"],
+    "lambda_kf": ["proton", "pion"],
+    "he3_kf": ["track"],
+    "he4_kf": ["track"],
+    "h3l_kf": ["nucleus", "pion"],
+    "h4l_kf": ["nucleus", "pion"],
+    "he4l_kf": ["nucleus", "proton", "pion"],
+    "he5l_kf": ["nucleus", "proton", "pion"],
 }
 TRACK_DAUGHTERS = ["track"]
 
@@ -96,8 +103,10 @@ def main():
                         hist.append(l.replace('title: "', 'title: "%s: ' % label, 1))
                     else:
                         hist.append(l)
+        # A kf-source YAML for a job without Xi (e.g. hypernuclei only) has none of the Xi QA histograms; one that has
+        # some of them must have all.
         missing = set(XI_QA_PER_CHARGE) - set(n for n, _ in blocks)
-        if missing:
+        if missing and missing != set(XI_QA_PER_CHARGE):
             sys.exit("kf-source hist YAML lacks %s" % sorted(missing))
     else:
         out.append("axes: {}")

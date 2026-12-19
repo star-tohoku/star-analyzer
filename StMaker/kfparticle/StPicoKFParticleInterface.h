@@ -18,6 +18,9 @@ struct KfParticleEventStats {
   UInt_t k0Particles, validK0Candidates, invalidK0Candidates;
   UInt_t invalidCandidates, invalidCovariance, invalidPid, invalidTrackIds;
   UInt_t tofTracks;
+  // Hypernuclei (kf YAML reconstructHypernuclei): 3He / 4He input hypotheses, Finder particles of a requested
+  // hypernucleus PDG, and those that gave a valid KfHypernucleusCandidate.
+  UInt_t he3Hypotheses, he4Hypotheses, hypernucleusParticles, validHypernucleusCandidates;
 };
 
 // Event-level port of the STAR Pico Interface, not a separate pair finder.
@@ -32,6 +35,10 @@ public:
   const std::vector<KfXiCandidate>& XiCandidates() const;
   // K0S reuses KfLambdaCandidate layout: proton* = π+, pion* = π-.
   const std::vector<KfLambdaCandidate>& K0shortCandidates() const;
+  // Hypernuclei of the kf YAML hypernucleusPdgs (empty unless reconstructHypernuclei), and the tracks that entered
+  // the Finder with a 3He / 4He hypothesis.
+  const std::vector<KfHypernucleusCandidate>& HypernucleusCandidates() const;
+  const std::vector<KfNuclearTrack>& NuclearTracks() const;
   const KfParticleEventStats& Stats() const;
   const std::string& LastError() const;
   // Diagnostic only: raw StPicoTrack gPt/gEta before the Quality() (minPt/maxPt/

@@ -1,0 +1,62 @@
+# Hypernucleus reconstruction (5LambdaHe -> 4He p pi- and the 3LambdaH / 4LambdaH / 4LambdaHe method checks) for
+# auau3p85_anaCandidateFemto_hypernucleusKF. One Finder pass per event; Lambda is kept for the lambda_kf species.
+# The reference profile (not lambda_imp5): no daughter-DCA prefilter, soft pions (minPt 0.05) and nuclei enter.
+# Plan: star_local/analysisnote/20261219/plan_he5_kfparticle_20261219.md
+schemaVersion: 2
+backend: finder_topo
+selectionProfile: kf_reference
+pidProfile: pico_nsigma
+
+# Track quality (every hypothesis). FXT: the TPC acceptance is at negative eta.
+minNHitsFit: 15
+minNHitsDedx: 10
+minNHitsRatio: 0.52
+minPt: 0.05
+maxPt: 10.0
+minEta: -2.6
+maxEta: 0.6
+minDedxError: 0.01
+maxDedxError: 0.5
+useHftTracksOnly: false
+
+# p / pi / K hypotheses from the Pico nSigma; no TOF.
+nSigmaProton: 3.0
+nSigmaPion: 3.0
+nSigmaKaon: 2.0
+useTof: false
+strictTofPid: false
+cleanKaonsWithTof: false
+rejectBadCovariance: true
+maxPositionVariance: 100.0
+maxMomentumVariance: 1.0
+
+# Interface / Finder / Topo gates (2-body: Lambda and the (nucleus pi-) V0s).
+interfaceChiPrimaryCut: 3.0
+finderMaxDaughterDistance: 1.5
+finderLCut: 1.0
+finderChiPrimary2D: 3.0
+finderChi2Ndf2D: 10.0
+finderLdL2D: 3.0
+topoChi2NdfCut: 3.0
+applyLambdaGeometryCuts: true
+
+# Lambda Stage B keys (not applied to lambda_kf: no Stage B for the hypernucleus keys).
+minMass: 1.05
+maxMass: 1.25
+reconstructLambda: true
+reconstructAntiLambda: false
+
+# Hypernuclei: 3004 3LambdaH -> 3He pi-, 3005 4LambdaH -> 4He pi-, 3006 4LambdaHe -> 3He p pi-, 3007 5LambdaHe -> 4He p pi-.
+reconstructHypernuclei: true
+provideLambdaCandidates: true
+hypernucleusPdgs: [3004, 3005, 3006, 3007]
+nSigmaHe3: 3.0
+nSigmaHe4: 3.0
+# Finder track + V0 cuts of the 3-body decays (Finder defaults 5, 5, 6; L/dL loosened).
+finderLdLManybody: 3.0
+finderChi2TopoManybody: 5.0
+finderChi2Manybody: 6.0
+
+# Events: the Lambda-4He CF selection (StFemtoMaker order, StRefMultCorr, event_femtoLambda_imp5 + centrality YAML).
+officialEventSelection: false
+refMultCorrEventPolicy: lambda_imp5_compat

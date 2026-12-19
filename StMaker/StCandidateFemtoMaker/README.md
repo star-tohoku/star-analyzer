@@ -27,9 +27,10 @@ common/macro/candidate_femto/  CF, purity correction, QA (outside the Maker)
 
 | Part | Where | Provides |
 |---|---|---|
-| `KfParticleCandidateSource` | `StMaker/kfparticle/` (needs KFParticle) | one `StPicoKFParticleInterface` pass per event; particle keys `xi_minus_kf`, `xi_plus_kf`, `k0s_kf` after the Stage-B cuts of the kf YAML (`KfCandidateCuts`, K0S Λ veto); reconstruction QA histograms (`hKf*`, `hXiMinus_*` / `hXiPlus_*` one charge each, `hK0short_*`) |
+| `KfParticleCandidateSource` | `StMaker/kfparticle/` (needs KFParticle) | one `StPicoKFParticleInterface` pass per event; particle keys `xi_minus_kf`, `xi_plus_kf`, `k0s_kf` after the Stage-B cuts of the kf YAML (`KfCandidateCuts`, K0S Λ veto); reconstruction QA histograms (`hKf*`, `hXiMinus_*` / `hXiPlus_*` one charge each, `hK0short_*`); opt-in (kf YAML `reconstructHypernuclei`): `he3_kf`, `he4_kf` (He track hypotheses, mass variable = dE/dx pull), `h3l_kf`, `h4l_kf`, `he4l_kf`, `he5l_kf` (all valid Finder candidates, no Stage-B cuts; selection outside the Maker in `common/macro/hypernucleus_kf/`) and, with `provideLambdaCandidates`, `lambda_kf` (daughter track indices for matching) |
 | `OfficialEventSelection` | `StMaker/kfparticle/` (uses `KfEventSelection`) | Run21 3 GeV official selection: bad runs, triggers, vertex cuts, positive multiplicities, per-batch pile-up band and cent9 (`official*` keys of the kf YAML); `hKfEventSelection`, `hKfOfficialEventSelection` |
-| `TrackPidCandidateSource` | `StMaker/common/` | identified tracks (mainconf key `trackPid`): charge, pT, \|p\|, DCA, nHitsFit, TPC nσ, optional TOF; mass variable = TOF m² |
+| `RefMultCorrEventSelection` | `StMaker/kfparticle/` | used when the kf YAML has `officialEventSelection: false`: the StFemtoMaker order (StRefMultCorr bad runs, `KfEventSelection` event cuts, pile-up, centrality bins, cent9 0–8) with `refMultCorrEventPolicy` (`lambda_imp5_compat` reproduces the events of the Λ–⁴He CF production); `hRefMultCorrEventSelection` |
+| `TrackPidCandidateSource` | `StMaker/common/` | identified tracks (mainconf key `trackPid`): charge, pT, \|p\|, DCA, nHitsFit, TPC nσ, optional TOF; mass variable = TOF m²; created only when the mainconf has the `trackPid` key |
 
 Adding a particle:
 - KFParticle particle: enable it in the interface / kf YAML and add a key to

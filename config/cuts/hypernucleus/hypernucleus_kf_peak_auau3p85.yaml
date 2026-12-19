@@ -1,0 +1,64 @@
+# Selection of KFParticle hypernucleus candidates outside the Maker (common/macro/hypernucleus_kf/HypernucleusPeak.C).
+# Input: the candidate trees of StCandidateFemtoMaker (candidates_<species>), written with
+#   config/maker/candidateFemto_auau3p85_hypernucleusKF_trees.yaml. Mass axes, signal windows and sidebands are
+#   read from that candidateFemto YAML (one source); this file holds only the selection and the k* binning.
+# Species: h3l (3He pi-), h4l (4He pi-), he4l (3He p pi-), he5l (4He p pi-). Every key below is required for each
+#   species in selectedSpecies; proton keys only for the three-body species (he4l, he5l).
+# Variables (tree branches): chi2Ndf (decay-vertex fit), topoChi2Ndf (mother constrained to the PV),
+#   decayLengthSignificance (L/dL), <d>Chi2Prim (daughter chi2 to the PV), nucleusPionDistance and
+#   protonV0Distance (closest distances [cm]; V0 = refitted nucleus-pion pair), <d>PidPull (dE/dx pulls),
+#   cosPointing (flight direction vs momentum).
+# First-pass values (2026-12-19 pilot), to be tuned on the 4LHe / 3LH peaks before they are used for 5LHe.
+selectedSpecies: h3l, h4l, he4l, he5l
+
+# k* of (nucleus, p pi-) for the three-body species, with the measured m(p pi-) and with m(p pi-) set to the
+# Lambda pdgMass of the candidateFemto YAML (species lambda): nBins, min, max [GeV/c].
+kstarAxis: 50, 0., 0.25
+# m(p pi-) of the three-body species: nBins, min, max [GeV/c^2].
+protonPionMassAxis: 60, 1.076, 1.136
+
+h3l_maxChi2Ndf: 3
+h3l_maxTopoChi2Ndf: 3
+h3l_minDecayLengthSignificance: 3
+h3l_minNucleusChi2Prim: 0
+h3l_minPionChi2Prim: 10
+h3l_maxNucleusPionDistance: 1.0
+h3l_maxAbsNucleusPidPull: 3
+h3l_maxAbsPionPidPull: 3
+h3l_minCosPointing: 0.99
+
+h4l_maxChi2Ndf: 3
+h4l_maxTopoChi2Ndf: 3
+h4l_minDecayLengthSignificance: 3
+h4l_minNucleusChi2Prim: 0
+h4l_minPionChi2Prim: 10
+h4l_maxNucleusPionDistance: 1.0
+h4l_maxAbsNucleusPidPull: 3
+h4l_maxAbsPionPidPull: 3
+h4l_minCosPointing: 0.99
+
+he4l_maxChi2Ndf: 3
+he4l_maxTopoChi2Ndf: 3
+he4l_minDecayLengthSignificance: 3
+he4l_minNucleusChi2Prim: 0
+he4l_minPionChi2Prim: 10
+he4l_minProtonChi2Prim: 5
+he4l_maxNucleusPionDistance: 1.0
+he4l_maxProtonV0Distance: 1.0
+he4l_maxAbsNucleusPidPull: 3
+he4l_maxAbsPionPidPull: 3
+he4l_maxAbsProtonPidPull: 3
+he4l_minCosPointing: 0.99
+
+he5l_maxChi2Ndf: 3
+he5l_maxTopoChi2Ndf: 3
+he5l_minDecayLengthSignificance: 3
+he5l_minNucleusChi2Prim: 0
+he5l_minPionChi2Prim: 10
+he5l_minProtonChi2Prim: 5
+he5l_maxNucleusPionDistance: 1.0
+he5l_maxProtonV0Distance: 1.0
+he5l_maxAbsNucleusPidPull: 3
+he5l_maxAbsPionPidPull: 3
+he5l_maxAbsProtonPidPull: 3
+he5l_minCosPointing: 0.99

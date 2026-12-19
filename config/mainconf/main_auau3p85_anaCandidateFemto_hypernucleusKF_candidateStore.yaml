@@ -1,0 +1,7 @@
+analysis: analysis/analysis_info_auau3p85_anaCandidateFemto_hypernucleusKF.yaml
+event: cuts/event/event_femtoLambda_imp5.yaml
+centrality: cuts/centrality/centrality_auau3p85_femtoLambda.yaml
+kf: cuts/kf/kf_auau3p85_hypernucleus_kf.yaml
+mixing: cuts/mixing/mixing_femtoLambda_epd1.yaml
+candidateFemto: maker/candidateFemto_auau3p85_hypernucleusKF_store.yaml
+candidateFemtoHist: hist/hist_auau3p85_anaCandidateFemto_hypernucleusKF.yaml

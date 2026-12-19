@@ -101,7 +101,16 @@ void KfParticleCutConfig::SetDefaults() {
   reconstructXi = kFALSE;
   reconstructAntiXi = kFALSE;
   reconstructK0short = kFALSE;
+  reconstructHypernuclei = kFALSE;
+  provideLambdaCandidates = kFALSE;
+  hypernucleusPdgs.clear();
+  nSigmaHe3 = 3.;
+  nSigmaHe4 = 3.;
+  finderLdLManybody = 5.;
+  finderChi2TopoManybody = 5.;
+  finderChi2Manybody = 6.;
   officialEventSelection = kFALSE;
+  refMultCorrEventPolicy = "";
   officialBadRunFile = "";
   officialTriggerIds.clear();
   officialBatchRunEdges.clear();
@@ -208,6 +217,15 @@ Bool_t KfParticleCutConfig::LoadFromFile(const Char_t* filename) {
       if (key == "reconstructXi") { reconstructXi = value.as<bool>(); continue; }
       if (key == "reconstructAntiXi") { reconstructAntiXi = value.as<bool>(); continue; }
       if (key == "reconstructK0short") { reconstructK0short = value.as<bool>(); continue; }
+      if (key == "reconstructHypernuclei") { reconstructHypernuclei = value.as<bool>(); continue; }
+      if (key == "provideLambdaCandidates") { provideLambdaCandidates = value.as<bool>(); continue; }
+      if (key == "hypernucleusPdgs") { hypernucleusPdgs = value.as<std::vector<int>>(); continue; }
+      if (key == "nSigmaHe3") { nSigmaHe3 = value.as<Double_t>(); continue; }
+      if (key == "nSigmaHe4") { nSigmaHe4 = value.as<Double_t>(); continue; }
+      if (key == "finderLdLManybody") { finderLdLManybody = value.as<Double_t>(); continue; }
+      if (key == "finderChi2TopoManybody") { finderChi2TopoManybody = value.as<Double_t>(); continue; }
+      if (key == "finderChi2Manybody") { finderChi2Manybody = value.as<Double_t>(); continue; }
+      if (key == "refMultCorrEventPolicy") { refMultCorrEventPolicy = value.as<std::string>(); continue; }
       if (key == "officialEventSelection") { officialEventSelection = value.as<bool>(); continue; }
       if (key == "officialBadRunFile") { officialBadRunFile = value.as<std::string>(); continue; }
       if (key == "officialTriggerIds") { officialTriggerIds = value.as<std::vector<int>>(); continue; }
@@ -307,8 +325,29 @@ Bool_t KfParticleCutConfig::Validate(std::ostream& errors) const {
   if (reconstructAntiXi)
     REQUIRE(reconstructAntiLambda, "reconstructAntiXi requires reconstructAntiLambda");
   REQUIRE(reconstructLambda || reconstructAntiLambda || reconstructXi || reconstructAntiXi ||
-              reconstructK0short,
-          "at least one of reconstructLambda/AntiLambda/Xi/AntiXi/K0short must be true");
+              reconstructK0short || reconstructHypernuclei,
+          "at least one of reconstructLambda/AntiLambda/Xi/AntiXi/K0short/Hypernuclei must be true");
+  if (reconstructHypernuclei) {
+    REQUIRE(!hypernucleusPdgs.empty(), "reconstructHypernuclei needs a non-empty hypernucleusPdgs list");
+    for (size_t i = 0; i < hypernucleusPdgs.size(); ++i) {
+      const int pdg = hypernucleusPdgs[i];
+      REQUIRE(pdg == 3004 || pdg == 3005 || pdg == 3006 || pdg == 3007,
+              "hypernucleusPdgs entries must be 3004, 3005, 3006 or 3007");
+      for (size_t j = 0; j < i; ++j) REQUIRE(hypernucleusPdgs[j] != pdg, "hypernucleusPdgs lists a PDG twice");
+    }
+    REQUIRE(!HasHypernucleus(3006) || HasHypernucleus(3004), "hypernucleusPdgs: 3006 (4LambdaHe) needs 3004");
+    REQUIRE(!HasHypernucleus(3007) || HasHypernucleus(3005), "hypernucleusPdgs: 3007 (5LambdaHe) needs 3005");
+    REQUIRE(selectionProfile == "kf_reference", "reconstructHypernuclei requires selectionProfile: kf_reference");
+    REQUIRE(std::isfinite(nSigmaHe3) && std::isfinite(nSigmaHe4) && nSigmaHe3 > 0. && nSigmaHe4 > 0.,
+            "nSigmaHe3/nSigmaHe4 must be finite and positive");
+    REQUIRE(std::isfinite(finderLdLManybody) && std::isfinite(finderChi2TopoManybody) &&
+                std::isfinite(finderChi2Manybody) && finderChi2TopoManybody > 0. && finderChi2Manybody > 0.,
+            "invalid finderLdLManybody/finderChi2TopoManybody/finderChi2Manybody");
+    REQUIRE(!provideLambdaCandidates || reconstructLambda, "provideLambdaCandidates needs reconstructLambda");
+  } else {
+    REQUIRE(hypernucleusPdgs.empty(), "hypernucleusPdgs needs reconstructHypernuclei: true");
+    REQUIRE(!provideLambdaCandidates, "provideLambdaCandidates needs reconstructHypernuclei: true");
+  }
   if (reconstructXi && reconstructK0short)
     REQUIRE(HasK0StageBOverride(),
             "Xi+K0S in one config requires explicit k0MinMass/k0MaxMass Stage B override");
@@ -355,6 +394,10 @@ Bool_t KfParticleCutConfig::Validate(std::ostream& errors) const {
     for (size_t b = 0; b < officialPileupLow.size(); ++b)
       REQUIRE(!officialPileupLow[b].empty() && !officialPileupHigh[b].empty(), "empty pileup polynomial");
   }
+  REQUIRE(refMultCorrEventPolicy.empty() ||
+              ((refMultCorrEventPolicy == "lambda_imp5_compat" || refMultCorrEventPolicy == "mode_vertex") &&
+               !officialEventSelection),
+          "refMultCorrEventPolicy must be lambda_imp5_compat or mode_vertex, and needs officialEventSelection: false");
   REQUIRE(officialEventSelection || (officialBadRunFile.empty() && officialTriggerIds.empty() &&
                                      officialPileupLow.empty() && officialCentralityEdges.empty()),
           "official* keys need officialEventSelection: true");
@@ -482,6 +525,19 @@ void KfParticleCutConfig::Dump(std::ostream& output) const {
     output << "reconstructAntiXi: " << reconstructAntiXi << "\n";
     output << "reconstructK0short: " << reconstructK0short << "\n";
   }
+  if (reconstructHypernuclei) {
+    output << "reconstructHypernuclei: true\n";
+    output << "provideLambdaCandidates: " << (provideLambdaCandidates ? "true" : "false") << "\n";
+    output << "hypernucleusPdgs: [";
+    for (size_t i = 0; i < hypernucleusPdgs.size(); ++i) output << (i ? ", " : "") << hypernucleusPdgs[i];
+    output << "]\n";
+    output << "nSigmaHe3: " << nSigmaHe3 << "\n";
+    output << "nSigmaHe4: " << nSigmaHe4 << "\n";
+    output << "finderLdLManybody: " << finderLdLManybody << "\n";
+    output << "finderChi2TopoManybody: " << finderChi2TopoManybody << "\n";
+    output << "finderChi2Manybody: " << finderChi2Manybody << "\n";
+  }
+  if (!refMultCorrEventPolicy.empty()) output << "refMultCorrEventPolicy: " << refMultCorrEventPolicy << "\n";
   if (officialEventSelection) {
     output << "officialEventSelection: true\n";
     output << "officialBadRunFile: " << officialBadRunFile << "\n";

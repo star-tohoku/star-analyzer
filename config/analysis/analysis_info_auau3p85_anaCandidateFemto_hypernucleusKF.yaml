@@ -1,0 +1,30 @@
+# 5LambdaHe -> 4He p pi- (and 3LambdaH, 4LambdaH, 4LambdaHe checks) with KFParticle in StCandidateFemtoMaker.
+# Stage 1 (candidateStore mainconf): PicoDst -> candidate store; stage 2 (trees mainconf): store -> candidate trees.
+# Plan: star_local/analysisnote/20261219/plan_he5_kfparticle_20261219.md
+analysis:
+  anaName: auau3p85_anaCandidateFemto_hypernucleusKF
+  baseAnaMacro: anaCandidateFemto
+  baseRunMacro: run_anaCandidateFemto
+  decayChannel: He4+p+pi-
+  filesPerJob: 18
+  maxEvents: -1
+  mode: fxtmult
+  targetParticle: He5Lambda
+  type: femto
+  logDir: log/auau3p85_anaCandidateFemto_hypernucleusKF
+  errDir: err/auau3p85_anaCandidateFemto_hypernucleusKF
+dataset:
+  collisionSystem: Au+Au
+  dataFormat: picoDst
+  dataQuality: production
+starTag:
+  collision: auau3p85
+  filenameFilter: st_physics
+  filenameNotFilter: adc
+  filetype: daq_reco_picoDst
+  libraryTag: SL24y
+  productionTag: P24iy
+  storage: local
+  stream: st_physics
+  triggerSets: production_3p85GeV_fixedTarget_2021
+  year: year2021

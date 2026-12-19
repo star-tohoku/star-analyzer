@@ -117,6 +117,32 @@ public:
   Bool_t reconstructAntiXi;
   Bool_t reconstructK0short;
 
+  // Hypernuclei (default off; nothing below is used or dumped while reconstructHypernuclei is false).
+  //  - hypernucleusPdgs: Finder decays to reconstruct, a subset of
+  //      3004 (3LambdaH -> 3He pi-), 3005 (4LambdaH -> 4He pi-),
+  //      3006 (4LambdaHe -> 3He p pi-, built from 3004 + p), 3007 (5LambdaHe -> 4He p pi-, built from 3005 + p);
+  //    3006 needs 3004 and 3007 needs 3005 in the list (the Finder builds the 3-body decay from the 2-body one).
+  //  - nSigmaHe3 / nSigmaHe4: |dE/dx pull| windows (StdEdxPull, charge 2, momentum 2 x Pico rigidity) that add a
+  //    3He / 4He hypothesis to a track passing the track-quality cuts; such a hypothesis enters the Finder with charge 2
+  //    and twice the Pico momentum (covariance scaled accordingly).
+  //  - finderLdLManybody / finderChi2TopoManybody / finderChi2Manybody: the Finder's track + V0 cuts of its
+  //    "charm / H0 / Sigma+ / hypernuclei" class (KFParticleFinder fCutsTrackV0[1]; defaults are the Finder's own 5, 5, 6).
+  //  - provideLambdaCandidates: KfParticleCandidateSource also provides the Finder Lambdas (key lambda_kf, no Stage B
+  //    cut); needs reconstructHypernuclei and reconstructLambda.
+  Bool_t reconstructHypernuclei;
+  Bool_t provideLambdaCandidates;
+  std::vector<int> hypernucleusPdgs;
+  Double_t nSigmaHe3;
+  Double_t nSigmaHe4;
+  Double_t finderLdLManybody;
+  Double_t finderChi2TopoManybody;
+  Double_t finderChi2Manybody;
+  Bool_t HasHypernucleus(Int_t pdg) const {
+    if (!reconstructHypernuclei) return kFALSE;
+    for (size_t i = 0; i < hypernucleusPdgs.size(); ++i) if (hypernucleusPdgs[i] == pdg) return kTRUE;
+    return kFALSE;
+  }
+
   // Official Run21 3 GeV event selection, applied by OfficialEventSelection (StMaker/kfparticle/) instead of
   // CentralityHelper when officialEventSelection is true (default false = unchanged):
   //  - officialBadRunFile: one run number per line (empty = none)
@@ -132,6 +158,11 @@ public:
   // the candidate trees (with flags); only events that also pass pileup and centrality are
   // "accepted" (histograms, selected candidates, femto pairing).
   Bool_t officialEventSelection;
+  // With officialEventSelection false, anaCandidateFemto.C uses RefMultCorrEventSelection (StMaker/kfparticle): the
+  // StFemtoMaker / CentralityHelper event order (StRefMultCorr bad run, KfEventSelection, pileup, centrality, accepted
+  // cent9 bins). refMultCorrEventPolicy is its KfEventSelection policy, the vocabulary of maker.lambdaEventPolicy:
+  // lambda_imp5_compat (sparse Imp5 event YAML) or mode_vertex. Empty (default) = not used.
+  std::string refMultCorrEventPolicy;
   std::string officialBadRunFile;
   std::vector<int> officialTriggerIds;
   std::vector<int> officialBatchRunEdges;

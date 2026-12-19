@@ -27,6 +27,23 @@ namespace {
 const char* kXiMinusKey = "xi_minus_kf";
 const char* kXiPlusKey = "xi_plus_kf";
 const char* kK0sKey = "k0s_kf";
+// Hypernucleus analysis (kf YAML reconstructHypernuclei): Finder Lambdas (provideLambdaCandidates), the 3He / 4He
+// input tracks of the Finder, and the hypernuclei of hypernucleusPdgs.
+const char* kLambdaKey = "lambda_kf";
+const char* kHe3Key = "he3_kf";
+const char* kHe4Key = "he4_kf";
+struct HypernucleusKey { int pdg; const char* key; const char* qa; };
+const HypernucleusKey kHypernucleusKeys[4] = {
+  {3004, "h3l_kf", "hH3L_"}, {3005, "h4l_kf", "hH4L_"}, {3006, "he4l_kf", "hHe4L_"}, {3007, "he5l_kf", "hHe5L_"}};
+
+const HypernucleusKey* FindHypernucleusKey(const std::string& key) {
+  for (Int_t i = 0; i < 4; ++i) if (key == kHypernucleusKeys[i].key) return &kHypernucleusKeys[i];
+  return 0;
+}
+const HypernucleusKey* FindHypernucleusPdg(int pdg) {
+  for (Int_t i = 0; i < 4; ++i) if (pdg == kHypernucleusKeys[i].pdg) return &kHypernucleusKeys[i];
+  return 0;
+}
 
 Double_t CandidateRapidity(const TVector3& momentum, Double_t mass) {
   const Double_t energy = TMath::Sqrt(momentum.Mag2() + mass * mass);
@@ -42,7 +59,7 @@ void FillStageLabels(TH1* stages, const char* const labels[14]) {
 class KfParticleCandidateSource : public CandidateSource {
 public:
   KfParticleCandidateSource()
-      : mHist(0), mInterface(0), mPicoDst(0), mEvents(0), mXiSelected(0), mK0Selected(0) {
+      : mHist(0), mInterface(0), mPicoDst(0), mEvents(0), mXiSelected(0), mK0Selected(0), mHypernuclei(0) {
     for (Int_t i = 0; i < 14; ++i) mXiStages[i] = mK0Stages[i] = 0;
   }
   virtual ~KfParticleCandidateSource() { delete mInterface; }
@@ -53,8 +70,8 @@ public:
     mHist = hist;
     const KfParticleCutConfig& cuts = ConfigManager::GetInstance().GetKfParticleCuts();
     if (!cuts.Validate(std::cerr)) { mError = "invalid kf configuration"; return kFALSE; }
-    if (!cuts.reconstructXi && !cuts.reconstructAntiXi && !cuts.reconstructK0short) {
-      mError = "kf YAML enables neither Xi nor K0short reconstruction";
+    if (!cuts.reconstructXi && !cuts.reconstructAntiXi && !cuts.reconstructK0short && !cuts.reconstructHypernuclei) {
+      mError = "kf YAML enables neither Xi, K0short nor hypernucleus reconstruction";
       return kFALSE;
     }
     if (cuts.reconstructK0short && !cuts.HasK0StageBOverride()) {
@@ -64,6 +81,13 @@ public:
     if (cuts.reconstructXi) mKeys.push_back(kXiMinusKey);
     if (cuts.reconstructAntiXi) mKeys.push_back(kXiPlusKey);
     if (cuts.reconstructK0short) mKeys.push_back(kK0sKey);
+    if (cuts.reconstructHypernuclei) {
+      if (cuts.provideLambdaCandidates) mKeys.push_back(kLambdaKey);
+      mKeys.push_back(kHe3Key);
+      mKeys.push_back(kHe4Key);
+      for (Int_t i = 0; i < 4; ++i)
+        if (cuts.HasHypernucleus(kHypernucleusKeys[i].pdg)) mKeys.push_back(kHypernucleusKeys[i].key);
+    }
     for (size_t i = 0; i < mKeys.size(); ++i) mCandidates[mKeys[i]];
     mInterface = new StPicoKFParticleInterface(cuts);
     cuts.Dump(std::cout);
@@ -98,6 +122,14 @@ public:
       n.push_back("proton"); n.push_back("pion"); n.push_back("bachelor");
     } else if (key == kK0sKey) {
       n.push_back("pionPlus"); n.push_back("pionMinus");
+    } else if (key == kLambdaKey) {
+      n.push_back("proton"); n.push_back("pion");
+    } else if (key == kHe3Key || key == kHe4Key) {
+      n.push_back("track");
+    } else if (const HypernucleusKey* h = FindHypernucleusKey(key)) {
+      n.push_back("nucleus");
+      if (h->pdg == 3006 || h->pdg == 3007) n.push_back("proton");
+      n.push_back("pion");
     }
     return n;
   }
@@ -119,6 +151,26 @@ public:
           "pionPlusChi2Prim", "pionMinusChi2Prim", "pionPlusDistanceToPv", "pionMinusDistanceToPv",
           "pionPlusPidPull", "pionMinusPidPull", "pionPlusNHitsFit", "pionMinusNHitsFit",
           "lambdaVetoDeviation"};
+      n.assign(v, v + sizeof(v) / sizeof(v[0]));
+    } else if (key == kLambdaKey) {
+      const char* v[] = {"massError", "chi2Ndf", "topoChi2Ndf", "daughterDistance", "distanceToPv",
+          "decayLength", "decayLengthSignificance", "vertexLineLengthSignificance", "cosPointing",
+          "protonChi2Prim", "pionChi2Prim", "protonDistanceToPv", "pionDistanceToPv",
+          "protonPidPull", "pionPidPull", "protonNHitsFit", "pionNHitsFit", "protonIndex", "pionIndex"};
+      n.assign(v, v + sizeof(v) / sizeof(v[0]));
+    } else if (key == kHe3Key || key == kHe4Key) {
+      const char* v[] = {"pidPull", "chi2Prim", "dcaToPv", "nHitsFit", "trackIndex"};
+      n.assign(v, v + sizeof(v) / sizeof(v[0]));
+    } else if (FindHypernucleusKey(key)) {
+      // Same layout for every hypernucleus key; proton entries are -1 / 0 for the 2-body decays.
+      const char* v[] = {"massError", "chi2Ndf", "topoChi2Ndf", "distanceToPv", "decayLength",
+          "decayLengthSignificance", "vertexLineLengthSignificance", "cosPointing",
+          "nucleusPionMass", "nucleusPionChi2Ndf", "nucleusPionDistance", "protonV0Distance", "protonPionMass",
+          "nucleusPx", "nucleusPy", "nucleusPz", "protonPx", "protonPy", "protonPz", "pionPx", "pionPy", "pionPz",
+          "nucleusChi2Prim", "protonChi2Prim", "pionChi2Prim",
+          "nucleusDistanceToPv", "protonDistanceToPv", "pionDistanceToPv",
+          "nucleusPidPull", "protonPidPull", "pionPidPull",
+          "nucleusNHitsFit", "protonNHitsFit", "pionNHitsFit", "nucleusIndex", "protonIndex", "pionIndex"};
       n.assign(v, v + sizeof(v) / sizeof(v[0]));
     }
     return n;
@@ -241,6 +293,7 @@ public:
       f.variables.assign(v, v + sizeof(v) / sizeof(v[0]));
       k0Out->second.push_back(f);
     }
+    if (k.reconstructHypernuclei) FillHypernucleusCandidates(cent9);
     return kTRUE;
   }
 
@@ -264,7 +317,10 @@ public:
       if (k0Stages) for (Int_t i = 0; i < 14; ++i) k0Stages->SetBinContent(i + 1, mK0Stages[i]);
     }
     std::cout << "[KfParticleCandidateSource] events=" << mEvents << " selectedXi=" << mXiSelected
-              << " selectedK0=" << mK0Selected << std::endl;
+              << " selectedK0=" << mK0Selected;
+    if (ConfigManager::GetInstance().GetKfParticleCuts().reconstructHypernuclei)
+      std::cout << " hypernuclei=" << mHypernuclei;
+    std::cout << std::endl;
   }
 
   virtual const std::string& LastError() const { return mError; }
@@ -329,6 +385,82 @@ private:
                 std::min(c.protonDistanceToPv, c.pionDistanceToPv), c.mass);
   }
 
+  // Hypernucleus keys (no Stage B cut: the selections are made outside the Maker from the candidate trees).
+  void FillHypernucleusCandidates(Int_t /*cent9*/) {
+    const TVector3 pv = mPicoDst->event()->primaryVertex();
+    std::map<std::string, std::vector<FemtoSourceCandidate> >::iterator lambdaOut = mCandidates.find(kLambdaKey);
+    const std::vector<KfLambdaCandidate>& lambdas = mInterface->Candidates();
+    for (size_t i = 0; i < lambdas.size() && lambdaOut != mCandidates.end(); ++i) {
+      const KfLambdaCandidate& c = lambdas[i];
+      if (c.pdg != 3122) continue;  // Lambda only
+      FemtoSourceCandidate f;
+      f.px = c.px; f.py = c.py; f.pz = c.pz;
+      f.massValue = c.mass;
+      f.x = c.x; f.y = c.y; f.z = c.z;
+      f.decayLength = c.decayLength;
+      f.daughters.push_back(c.protonIndex);
+      f.daughters.push_back(c.pionIndex);
+      const Float_t v[] = {c.massError, c.chi2Ndf, c.topoChi2Ndf, c.daughterDistance, c.distanceToPv,
+          c.decayLength, c.decayLengthSignificance, c.vertexLineLengthSignificance, c.cosPointing,
+          c.protonChi2Prim, c.pionChi2Prim, c.protonDistanceToPv, c.pionDistanceToPv,
+          c.protonPidPull, c.pionPidPull, NHitsFit(c.protonIndex), NHitsFit(c.pionIndex),
+          static_cast<Float_t>(c.protonIndex), static_cast<Float_t>(c.pionIndex)};
+      f.variables.assign(v, v + sizeof(v) / sizeof(v[0]));
+      lambdaOut->second.push_back(f);
+    }
+    // Nuclear input tracks: mass-like value = the charge-2 dE/dx pull (the TOF is not required for nuclei).
+    const std::vector<KfNuclearTrack>& nuclei = mInterface->NuclearTracks();
+    for (size_t i = 0; i < nuclei.size(); ++i) {
+      const KfNuclearTrack& t = nuclei[i];
+      const Bool_t he3 = t.pdg == 1000020030;
+      if (mHist) mHist->Fill(he3 ? "hKfHe3PullVsP" : "hKfHe4PullVsP", TVector3(t.px, t.py, t.pz).Mag(), t.pidPull);
+      std::map<std::string, std::vector<FemtoSourceCandidate> >::iterator out = mCandidates.find(he3 ? kHe3Key : kHe4Key);
+      if (out == mCandidates.end()) continue;
+      FemtoSourceCandidate f;
+      f.px = t.px; f.py = t.py; f.pz = t.pz;
+      f.massValue = t.pidPull;
+      f.x = pv.X(); f.y = pv.Y(); f.z = pv.Z();
+      f.decayLength = 0.f;
+      f.daughters.push_back(t.index);
+      const Float_t v[] = {t.pidPull, t.chi2Prim, t.dcaToPv, NHitsFit(t.index), static_cast<Float_t>(t.index)};
+      f.variables.assign(v, v + sizeof(v) / sizeof(v[0]));
+      out->second.push_back(f);
+    }
+    const std::vector<KfHypernucleusCandidate>& hyper = mInterface->HypernucleusCandidates();
+    for (size_t i = 0; i < hyper.size(); ++i) {
+      const KfHypernucleusCandidate& c = hyper[i];
+      const HypernucleusKey* h = FindHypernucleusPdg(c.pdg);
+      if (!h) continue;
+      std::map<std::string, std::vector<FemtoSourceCandidate> >::iterator out = mCandidates.find(h->key);
+      if (out == mCandidates.end()) continue;
+      ++mHypernuclei;
+      if (mHist) {
+        const TString q(h->qa);
+        mHist->Fill(q + "InvMass", c.mass);
+        if (c.nDaughters == 3) mHist->Fill(q + "InvMass_vs_ProtonPionMass", c.protonPionMass, c.mass);
+      }
+      FemtoSourceCandidate f;
+      f.px = c.px; f.py = c.py; f.pz = c.pz;
+      f.massValue = c.mass;
+      f.x = c.x; f.y = c.y; f.z = c.z;
+      f.decayLength = c.decayLength;
+      f.daughters.push_back(c.nucleusIndex);
+      if (c.nDaughters == 3) f.daughters.push_back(c.protonIndex);
+      f.daughters.push_back(c.pionIndex);
+      const Float_t v[] = {c.massError, c.chi2Ndf, c.topoChi2Ndf, c.distanceToPv, c.decayLength,
+          c.decayLengthSignificance, c.vertexLineLengthSignificance, c.cosPointing,
+          c.nucleusPionMass, c.nucleusPionChi2Ndf, c.nucleusPionDistance, c.protonV0Distance, c.protonPionMass,
+          c.nucleusPx, c.nucleusPy, c.nucleusPz, c.protonPx, c.protonPy, c.protonPz, c.pionPx, c.pionPy, c.pionPz,
+          c.nucleusChi2Prim, c.protonChi2Prim, c.pionChi2Prim,
+          c.nucleusDistanceToPv, c.protonDistanceToPv, c.pionDistanceToPv,
+          c.nucleusPidPull, c.protonPidPull, c.pionPidPull,
+          NHitsFit(c.nucleusIndex), NHitsFit(c.protonIndex), NHitsFit(c.pionIndex),
+          static_cast<Float_t>(c.nucleusIndex), static_cast<Float_t>(c.protonIndex), static_cast<Float_t>(c.pionIndex)};
+      f.variables.assign(v, v + sizeof(v) / sizeof(v[0]));
+      out->second.push_back(f);
+    }
+  }
+
   HistManager* mHist;
   StPicoKFParticleInterface* mInterface;
   StPicoDst* mPicoDst;
@@ -339,6 +471,7 @@ private:
   Long64_t mEvents;
   Long64_t mXiSelected;
   Long64_t mK0Selected;
+  Long64_t mHypernuclei;
   Long64_t mXiStages[14];
   Long64_t mK0Stages[14];
 };

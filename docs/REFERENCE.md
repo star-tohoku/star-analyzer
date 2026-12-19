@@ -307,6 +307,8 @@ parts (event selection, KFParticle source, identified-track source) and hands th
 `StCandidateFemtoMaker`, which does not depend on KFParticle. Design, configuration keys and output:
 [`StMaker/StCandidateFemtoMaker/README.md`](../StMaker/StCandidateFemtoMaker/README.md). Analysis
 macros (CF, purity correction, QA): [`common/macro/candidate_femto/README.md`](../common/macro/candidate_femto/README.md).
+KFParticle hypernuclei (³ΛH, ⁴ΛH, ⁴ΛHe, ⁵ΛHe; opt-in kf keys in [`StMaker/kfparticle/README.md`](../StMaker/kfparticle/README.md)),
+selected outside the Maker from the candidate trees: [`common/macro/hypernucleus_kf/README.md`](../common/macro/hypernucleus_kf/README.md).
 
 ```bash
 MAINCONF=config/mainconf/main_<anaName>.yaml

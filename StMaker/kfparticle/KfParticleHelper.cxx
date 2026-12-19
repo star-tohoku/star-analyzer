@@ -37,6 +37,23 @@ KfLambdaCandidate::KfLambdaCandidate()
       protonHasTof(kFALSE), pionHasTof(kFALSE), protonId(-1), pionId(-1),
       protonIndex(-1), pionIndex(-1), pdg(0) {}
 
+KfHypernucleusCandidate::KfHypernucleusCandidate()
+    : pdg(0), nDaughters(0), x(0.f), y(0.f), z(0.f), px(0.f), py(0.f), pz(0.f),
+      mass(0.f), massError(0.f), chi2Ndf(0.f), topoChi2Ndf(0.f),
+      distanceToPv(0.f), decayLength(0.f), decayLengthError(0.f), decayLengthSignificance(0.f),
+      vertexLineLength(0.f), vertexLineLengthError(0.f), vertexLineLengthSignificance(0.f), cosPointing(-1.f),
+      nucleusPionMass(0.f), nucleusPionChi2Ndf(-1.f), nucleusPionDistance(-1.f), protonV0Distance(-1.f),
+      protonPionMass(0.f),
+      nucleusPx(0.f), nucleusPy(0.f), nucleusPz(0.f), protonPx(0.f), protonPy(0.f), protonPz(0.f),
+      pionPx(0.f), pionPy(0.f), pionPz(0.f),
+      nucleusChi2Prim(-1.f), protonChi2Prim(-1.f), pionChi2Prim(-1.f),
+      nucleusDistanceToPv(-1.f), protonDistanceToPv(-1.f), pionDistanceToPv(-1.f),
+      nucleusPidPull(0.f), protonPidPull(0.f), pionPidPull(0.f),
+      nucleusId(-1), protonId(-1), pionId(-1), nucleusIndex(-1), protonIndex(-1), pionIndex(-1) {}
+
+KfNuclearTrack::KfNuclearTrack()
+    : pdg(0), id(-1), index(-1), px(0.f), py(0.f), pz(0.f), pidPull(0.f), chi2Prim(-1.f), dcaToPv(-1.f) {}
+
 KfXiCandidate::KfXiCandidate()
     : x(0.f), y(0.f), z(0.f), px(0.f), py(0.f), pz(0.f),
       mass(0.f), massError(0.f), chi2Ndf(0.f), topoChi2Ndf(0.f),

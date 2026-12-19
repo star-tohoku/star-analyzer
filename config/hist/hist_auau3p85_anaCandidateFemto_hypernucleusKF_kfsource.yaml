@@ -1,0 +1,98 @@
+# Reconstruction-part QA of auau3p85_anaCandidateFemto_hypernucleusKF (KfParticleCandidateSource with hypernuclei,
+# RefMultCorrEventSelection). Input of script/generate_hist_anaCandidateFemto.py; no Xi / K0S histograms.
+axes:
+  Stages: &stages
+    nBins: 14
+    min: 0.0
+    max: 14.0
+  EventCounts: &eventCounts
+    nBins: 7
+    min: 0.0
+    max: 7.0
+  RawPt: &rawPt
+    nBins: 200
+    min: 0.0
+    max: 5.0
+  RawEta: &rawEta
+    nBins: 200
+    min: -3.0
+    max: 1.0
+  MassLambda: &massLambda
+    nBins: 200
+    min: 1.05
+    max: 1.25
+  Momentum: &momentum
+    nBins: 160
+    min: 0.0
+    max: 8.0
+  Pull: &pull
+    nBins: 120
+    min: -6.0
+    max: 6.0
+  MassH3L: &massH3L
+    nBins: 200
+    min: 2.94
+    max: 3.04
+  MassH4L: &massH4L
+    nBins: 200
+    min: 3.86
+    max: 3.96
+  MassHe4L: &massHe4L
+    nBins: 200
+    min: 3.88
+    max: 3.98
+  MassHe5L: &massHe5L
+    nBins: 200
+    min: 4.80
+    max: 4.90
+  MassPPi: &massPPi
+    nBins: 100
+    min: 1.07
+    max: 1.17
+histograms:
+  hKfStages:
+    axis: *stages
+    title: "KF stages (Xi labels; unused without Xi);stage;count"
+  hRefMultCorrEventSelection:
+    axis: *eventCounts
+    title: "RefMultCorrEventSelection;stage;events"
+  hRawTrackPt:
+    axis: *rawPt
+    title: "Pico tracks before the KF track-quality cut;p_{T} [GeV/c];tracks"
+  hRawTrackEta:
+    axis: *rawEta
+    title: "Pico tracks before the KF track-quality cut;#eta;tracks"
+  hKfLambdaMassRaw:
+    axis: *massLambda
+    title: "Finder #Lambda;M_{p#pi^{-}} [GeV/c^{2}];candidates"
+  hKfAntiLambdaMassRaw:
+    axis: *massLambda
+    title: "Finder #bar{#Lambda};M_{#bar{p}#pi^{+}} [GeV/c^{2}];candidates"
+  hKfHe3PullVsP:
+    xAxis: *momentum
+    yAxis: *pull
+    title: "^{3}He hypothesis tracks;p = 2 #times rigidity [GeV/c];charge-2 dE/dx pull"
+  hKfHe4PullVsP:
+    xAxis: *momentum
+    yAxis: *pull
+    title: "^{4}He hypothesis tracks;p = 2 #times rigidity [GeV/c];charge-2 dE/dx pull"
+  hH3L_InvMass:
+    axis: *massH3L
+    title: "^{3}_{#Lambda}H #rightarrow ^{3}He#pi^{-} (Finder 3004);M [GeV/c^{2}];candidates"
+  hH4L_InvMass:
+    axis: *massH4L
+    title: "^{4}_{#Lambda}H #rightarrow ^{4}He#pi^{-} (Finder 3005);M [GeV/c^{2}];candidates"
+  hHe4L_InvMass:
+    axis: *massHe4L
+    title: "^{4}_{#Lambda}He #rightarrow ^{3}He p#pi^{-} (Finder 3006);M [GeV/c^{2}];candidates"
+  hHe5L_InvMass:
+    axis: *massHe5L
+    title: "^{5}_{#Lambda}He #rightarrow ^{4}He p#pi^{-} (Finder 3007);M [GeV/c^{2}];candidates"
+  hHe4L_InvMass_vs_ProtonPionMass:
+    xAxis: *massPPi
+    yAxis: *massHe4L
+    title: "^{4}_{#Lambda}He candidates;M_{p#pi^{-}} [GeV/c^{2}];M [GeV/c^{2}]"
+  hHe5L_InvMass_vs_ProtonPionMass:
+    xAxis: *massPPi
+    yAxis: *massHe5L
+    title: "^{5}_{#Lambda}He candidates;M_{p#pi^{-}} [GeV/c^{2}];M [GeV/c^{2}]"

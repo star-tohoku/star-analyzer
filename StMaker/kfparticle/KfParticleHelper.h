@@ -60,6 +60,40 @@ struct KfXiCandidate {
   Int_t lambdaPdg, pdg;
 };
 
+// Hypernucleus from the Finder (kf YAML reconstructHypernuclei / hypernucleusPdgs). 2-body: 3004 (3LambdaH -> 3He pi-),
+// 3005 (4LambdaH -> 4He pi-); 3-body: 3006 (4LambdaHe -> 3He p pi-), 3007 (5LambdaHe -> 4He p pi-), built by the Finder
+// as a (nucleus pi-) V0 plus a proton. Proton fields stay at their defaults (-1 / 0) for a 2-body decay. The nucleus
+// enters the Finder with charge 2 and twice the Pico rigidity, so every nucleus momentum here is the true momentum.
+// Mass and chi2Ndf are from the mass-unconstrained Finder candidate.
+struct KfHypernucleusCandidate {
+  KfHypernucleusCandidate();
+  Int_t pdg, nDaughters;
+  Float_t x, y, z, px, py, pz;
+  Float_t mass, massError, chi2Ndf, topoChi2Ndf;
+  Float_t distanceToPv, decayLength, decayLengthError, decayLengthSignificance;
+  Float_t vertexLineLength, vertexLineLengthError, vertexLineLengthSignificance, cosPointing;
+  // (nucleus pi-) V0 of the Finder: its mass, chi2/NDF and DCA(nucleus, pi-); 3-body only: DCA(proton, V0).
+  Float_t nucleusPionMass, nucleusPionChi2Ndf, nucleusPionDistance, protonV0Distance;
+  // 3-body only: p pi- invariant mass from the daughter momenta at the decay vertex.
+  Float_t protonPionMass;
+  // Daughter momenta at the decay vertex (KF transport to the candidate vertex).
+  Float_t nucleusPx, nucleusPy, nucleusPz, protonPx, protonPy, protonPz, pionPx, pionPy, pionPz;
+  // Daughter-to-PV deviation (GetDeviationFromVertex) and distance (GetDistanceFromVertex).
+  Float_t nucleusChi2Prim, protonChi2Prim, pionChi2Prim;
+  Float_t nucleusDistanceToPv, protonDistanceToPv, pionDistanceToPv;
+  // dE/dx pulls: nucleus = charge-2 pull of its species, proton / pion = the kf YAML PID pull.
+  Float_t nucleusPidPull, protonPidPull, pionPidPull;
+  Int_t nucleusId, protonId, pionId, nucleusIndex, protonIndex, pionIndex;
+};
+
+// A track given a 3He (1000020030) or 4He (1000020040) hypothesis for the Finder (kf YAML nSigmaHe3 / nSigmaHe4).
+// Momentum = 2 x Pico global momentum at the DCA to the PV; pull = charge-2 dE/dx pull of that species.
+struct KfNuclearTrack {
+  KfNuclearTrack();
+  Int_t pdg, id, index;
+  Float_t px, py, pz, pidPull, chi2Prim, dcaToPv;
+};
+
 class KfParticleHelper {
 public:
   explicit KfParticleHelper(const KfParticleCutConfig& cuts);
